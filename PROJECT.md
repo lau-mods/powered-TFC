@@ -16,7 +16,7 @@ Minecraft 1.21.1において、TerraFirmaCraft（TFC）の熱・送風・回転�
 
 外観およびデータ資産にはPowered TFC v0.4.3の既存アセットを使用する。一方、既存Modの内部実装は不明とし、既存のクラス構造、実装方法、処理順序を再現要件にしない。本書はプレイヤーから観察できる振る舞い、入出力、データ上の互換性および受入基準を定義する。
 
-対象は、熱源、送風、双方向の機械動力変換、温度を保持するSequenced Assembly、製鉄加工、Display Link、Basinの液体入力拡張、およびTFCのアイテムサイズ・重量への対応とする。
+対象は、熱源、送風、Gearboxを介した双方向の機械動力連携、温度を保持するSequenced Assembly、製鉄加工、Display Link、Basinの液体入力拡張、およびTFCのアイテムサイズ・重量への対応とする。
 
 ## Features
 
@@ -56,73 +56,63 @@ Preconditions: 同じ設備とFanを使用し、Fanの停止および向きの�
 Action: 回転を停止し、続いて上下方向へ送風するようFanを配置する。  
 Expected Result: 停止中および上下方向への送風中はTFC設備への送風効果が発生しない。
 
-### F-003: CreateからTFCへの機械動力変換
+### F-003: Create GearboxからTFCへの機械動力出力
 
 #### Description
 
-`poweredtfc:create_to_tfc_converter` を追加し、Createの回転動力をTFCの機械動力設備へ供給する。Create側の回転速度とTFC側の角速度は同じ物理的な回転速度に対応し、 `rad/tick = RPM × 2π / 1200` の関係を満たす。ブロックの向きによってCreate入力面とその反対のTFC出力面を定める。標準のCreate Stress Impactは64 SUとする。
-
-外観、アイテム表示、設置状態、ドロップおよびレシピはv0.4.3の既存アセットを基準とする。クラフト材料はCreate Clutch 1個、Create Cogwheel 1個、`#tfc:axles` 1個とする。
+CreateのGearboxおよびVertical Gearbox（`create:gearbox`）が回転しているとき、回転軸に直交する4面のうち、その面へ接続を持つTFCの回転動力設備（Axle、GearBox等）が隣接する面をTFC回転ネットワークへの出力面とし、GearboxをTFCの動力源として駆動する。Create側の回転速度とTFC側の角速度は同じ物理的な回転速度に対応し、 `rad/tick = RPM × 2π / 1200` の関係を満たす。TFC側の速度と回転方向は、TFC設備が接続された最初の面（`Direction` 順）へCreateが伝える回転速度と方向に一致させる。TFC設備が接続されている間、Gearboxは標準設定で32 SUのStress Impactを持つ。停止中またはTFC設備が接続されていないGearboxはTFCネットワークに参加せず、追加のStress Impactも持たない。GearboxとVertical Gearboxのアイテムtooltipには、TFC設備を駆動できることを表示する（翻訳キー `tooltip.poweredtfc.create_gearbox`）。
 
 #### Acceptance Criteria
 
-##### AC-F003-001: 速度と接続方向
-Preconditions: ConverterのCreate入力側へ安定した回転動力を接続し、反対側へTFCの回転設備を接続している。  
-Action: 入力を120 RPMとして稼働させ、方向と出力を測定する。  
-Expected Result: TFC側へ毎tick `π/5` radに相当する角速度が供給され、回転方向は設置向きに対して整合する。入力面と出力面を逆にした誤接続では変換しない。
+##### AC-F003-001: 速度と方向
+Preconditions: GearboxへCreateの回転動力を入力し、シャフト面にTFC Axleを接続している。Vertical Gearboxの上面にもTFC Axleを接続している。  
+Action: 入力を120 RPMとして稼働させ、続いて入力の回転方向を反転する。  
+Expected Result: 各TFC Axleへ毎tick `π/5` radに相当する角速度が供給され、回転方向はCreateが同じ面へ伝える回転方向と整合し、入力の反転に追従して反転する。
 
-##### AC-F003-002: 動力負荷とクラフト
-Preconditions: CreateのStressを確認できる回転ネットワークと、指定材料を所持している。  
-Action: Converterを接続して稼働させ、続いて指定材料でクラフトする。  
-Expected Result: 標準設定で64 SUのStress Impactを持ち、shapeless recipeからConverterを1個作成できる。
+##### AC-F003-002: 動力負荷と切断
+Preconditions: GearboxのCreate側Stressを確認できる回転ネットワークがある。  
+Action: TFC設備を接続した状態と取り外した状態を比較する。  
+Expected Result: 接続中は標準設定で32 SUのStress Impactを持ち、取り外すとGearboxはTFCネットワークから離脱し、追加のStress Impactは0になる。
 
-##### AC-F003-003: TFCネットワークとの共存
-Preconditions: 正常なTFC回転ネットワークおよびTFC標準規則に違反する接続構成を用意している。  
-Action: 各構成へConverterを接続する。  
-Expected Result: 正常な構成で動力が伝達され、不正な回転ネットワーク構成はTFCの既存の接続・競合規則に従って処理される。
-
-### F-004: TFCからCreateへの機械動力変換
+### F-004: TFC GearBoxからCreateへの機械動力出力
 
 #### Description
 
-`poweredtfc:tfc_to_create_converter` を追加し、直接隣接するTFC回転動力設備をCreateの動力源として使用する。変換式は `RPM = (rad/tick) × 1200 / 2π` とする。Createへの出力面はTFC入力面の反対側とし、標準のCreate Stress Capacityは64 SUとする。
+TFCのGearBox（`tfc:wood/gear_box/*`）の有効な面に、その面へ回転軸を向けたCreateの単純伝達ブロック（Shaft、Cogwheel、Large Cogwheel、Encased Shaft、Encased Cogwheel等、`KineticBlockEntity` 本体または `SimpleKineticBlockEntity` 系のblock entityを持つもの）が隣接しているとき、そのブロックをCreateの動力源として駆動する。変換式は `RPM = (rad/tick) × 1200 / 2π` とし、回転方向はGearBoxがその面へ出力するTFCの回転方向と整合させる。駆動中のブロックは標準設定で32 SUのStress Capacityを提供する。`#tfc:gear_boxes` のアイテムtooltipには、Createの伝達ブロックを駆動できることを表示する（翻訳キー `tooltip.poweredtfc.tfc_gear_box`）。
 
-外観、アイテム表示、設置状態、ドロップおよびレシピはv0.4.3の既存アセットを基準とする。クラフト材料はCreate Clutch 1個、Create Cogwheel 1個、Create Shaft 1個とする。
+GearBox以外のTFC設備、Create Gearbox・Clutch・Gearshift等の分割軸ブロック、Createの発電機はこの出力の対象外とする。同じCreateネットワーク内の他の動力源との競合はCreateの発電機の規則（より速い動力源が優先し、逆方向で同等以上の速度に駆動されている場合はブロックが破壊される）に従う。
 
 #### Acceptance Criteria
 
 ##### AC-F004-001: TFC動力の取込み
-Preconditions: ConverterのTFC入力面に、該当面へ回転動力を出力するTFC設備が直接隣接し、Create出力面に回転ネットワークを接続している。  
-Action: TFC設備を毎tick `π/5` radに相当する速度で回転させる。  
-Expected Result: Create側が120 RPMに相当する速度で回転し、TFC側の回転方向と設置向きに整合する。
+Preconditions: TFC GearBoxへ毎tick `π/5` radに相当する回転を入力し、直進方向と直交方向の有効面にCreate Shaftを接続している。  
+Action: TFC側の動力源を稼働させる。  
+Expected Result: 各Shaftが120 RPMに相当する速度で回転し、回転方向はGearBoxが各面へ出力するTFCの回転方向と整合する。
 
-##### AC-F004-002: 応力容量とクラフト
-Preconditions: TFCから有効な回転入力があり、CreateのStress Capacityを確認できる。指定材料を所持している。  
-Action: Converterを動作させ、指定材料によるクラフトを行う。  
-Expected Result: 動作中のCreate側Stress Capacityは標準設定で64 SUとなり、shapeless recipeからConverterを1個作成できる。
+##### AC-F004-002: 応力容量と無入力
+Preconditions: TFC GearBoxから有効な回転入力があり、CreateのStress Capacityを確認できる。  
+Action: 稼働中のStress Capacityを確認し、続いてTFC入力を取り外す。さらにGearBoxをTFC Axleに置き換えて入力を戻す。  
+Expected Result: 稼働中のCreate側Stress Capacityは標準設定で32 SUとなる。有効なTFC入力がない場合と、GearBox以外のTFC設備に隣接している場合はCreate側へ動力を生成しない。
 
-##### AC-F004-003: 無入力と直接循環の防止
-Preconditions: TFC入力を取り外すか、Create→TFC Converterを直接入力面へ配置できる。  
-Action: 両方の接続構成を試す。  
-Expected Result: 有効なTFC動力入力がない場合はCreate側へ動力を生成せず、2種類のConverterだけを直接接続して持続的な動力生成を行う循環は成立しない。
-
-### F-005: 動力ConverterのRedstone制御
+### F-005: Gearbox連携の共存と循環防止
 
 #### Description
 
-2種類のConverterはRedstone信号を受けた状態で変換を停止し、信号解除後には有効な機械動力の接続状況に応じて再開する。設置向きと通電状態を既存のblockstateアセットに合わせて表示する。
+Gearbox連携はTFCとCreateの既存の回転ネットワーク規則に従う。Create Gearboxの出力面に、別の動力源を持つTFCネットワークが既に接続されている場合、GearboxはTFCの動力源にならない。後から別の動力源が接続された場合はTFCの既存の接続・競合規則で処理する。
+
+Create GearboxのCreateネットワークを、F-004によってTFC GearBoxから駆動されたCreateブロックだけが駆動している場合、GearboxはTFCへ速度0を出力する。これにより両Mod間の循環だけで持続的な動力生成は成立しない。外部の動力源で駆動されている循環は、外部動力源に従って安定して回転する。
 
 #### Acceptance Criteria
 
-##### AC-F005-001: 通電中の停止
-Preconditions: 各Converterが正常に回転動力を変換している。  
-Action: 各ConverterへRedstone信号を入力する。  
-Expected Result: 双方とも出力側の回転動力供給が停止し、Create側のStress消費または供給も停止状態に整合する。表示状態も通電状態と一致する。
+##### AC-F005-001: TFCネットワークとの競合
+Preconditions: Create GearboxがTFC Axleを駆動している。  
+Action: TFC Axleの反対側へTFCの別の動力源を設置する。  
+Expected Result: TFCの既存規則により、後から接続した動力源が拒否・除去される。
 
-##### AC-F005-002: 信号解除後の再開
-Preconditions: Redstone信号によってConverterが停止しており、元の入力源は稼働している。  
-Action: Redstone信号を解除する。  
-Expected Result: 再設置を要さず変換が再開し、設置方向および入力速度に対応する出力を維持する。
+##### AC-F005-002: 循環の防止
+Preconditions: Create Gearbox → TFC設備 → TFC GearBox → Create Shaft → Createネットワーク → 元のGearboxという循環を、外部のCreate動力源で駆動している。  
+Action: 外部動力源を取り外す。  
+Expected Result: 外部動力源がある間は両Mod側とも安定して回転し、取り外した後は両Mod側とも停止する。
 
 ### F-006: Sequenced AssemblyにおけるTFCの温度条件と温度継承
 
@@ -243,14 +233,14 @@ Expected Result: 既存レシピが従来どおり実行され、液体出力の
 
 #### Description
 
-Powered TFC v0.4.3に含まれるTFC用のサイズ・重量定義資産を使用し、対象版Createのアイテム・ブロックアイテムおよび本ModのConverter 2種類をTFCのSize／Weight体系へ組み込む。対象版Createの740 IDとConverter 2 IDを、重複なく明示的に分類する。分類値は既存アセットを基準とし、TFC側の表示・収納・重量制限へ反映する。
+Powered TFC v0.4.3に含まれるTFC用のサイズ・重量定義資産を使用し、対象版Createのアイテム・ブロックアイテムをTFCのSize／Weight体系へ組み込む。対象版Createの740 IDを、重複なく明示的に分類する。分類値は既存アセットを基準とし、TFC側の表示・収納・重量制限へ反映する。
 
 #### Acceptance Criteria
 
 ##### AC-F011-001: 分類の網羅と一意性
 Preconditions: Create 6.0.10および本Modが導入され、対象ID一覧と既存サイズ・重量定義資産を利用できる。  
 Action: 対象IDの分類を検査する。  
-Expected Result: Create由来の740 IDとConverter 2 IDに対してSizeとWeightが定義され、未分類・重複分類がない。
+Expected Result: Create由来の740 IDに対してSizeとWeightが定義され、未分類・重複分類がない。
 
 ##### AC-F011-002: TFCでの反映
 Preconditions: 既存アセットで異なるSize／Weightに分類された代表的なCreateアイテムを所持している。  
@@ -261,7 +251,7 @@ Expected Result: 各アイテムが定義された分類に従って表示・収
 
 #### Description
 
-次の8項目を共通設定として提供する。項目名、初期値、設定範囲は既存の設定互換性を考慮して維持する。
+次の8項目を共通設定として提供する。項目名、初期値、設定範囲は既存の設定互換性を考慮して維持する。`mechanical_converters.*` は旧Converterの設定名を維持し、`createToTfcStressImpact` はF-003のGearbox、`tfcToCreateStressCapacity` はF-004で駆動されるCreateブロックに適用する。
 
 | 設定項目 | 初期値 | 設定可能範囲 |
 | --- | ---: | ---: |
@@ -271,13 +261,13 @@ Expected Result: 各アイテムが定義された分類に従って表示・収
 | `blaze_burner.seethingHeat` | 1800 | 0～10000 |
 | `encased_fan.baseAir` | 100 | 0～10000 |
 | `encased_fan.speedMultiplier` | 1.0 | 0～100 |
-| `mechanical_converters.createToTfcStressImpact` | 64 | 0～16384 |
-| `mechanical_converters.tfcToCreateStressCapacity` | 64 | 0～16384 |
+| `mechanical_converters.createToTfcStressImpact` | 32 | 0～16384 |
+| `mechanical_converters.tfcToCreateStressCapacity` | 32 | 0～16384 |
 
 #### Acceptance Criteria
 
 ##### AC-F012-001: 設定値の反映
-Preconditions: 既定値で熱源、Fanおよび両Converterが動作している。  
+Preconditions: 既定値で熱源、Fanおよび両方向のGearbox連携が動作している。  
 Action: 8項目を設定可能範囲内で変更して再読み込みする。  
 Expected Result: 各機能が指定値に従って動作し、設定値は再起動後も保持される。
 
@@ -290,8 +280,8 @@ Expected Result: 設定が安全に検証・補正または拒否され、値の
 
 - **GR-001: 必須依存関係。** Minecraft 1.21.1のNeoForge環境で、Create 6.0.10、TerraFirmaCraft 4.2.12、Patchouli 1.21.1-93-NEOFORGEを必須構成とする。PatchouliはTFCに必要な依存Modである。必須ではない外部Modに関する要件は設けない。
 - **GR-002: バージョン基準。** 記載したバージョンは2026-10-28時点で確認したMinecraft 1.21.1対応の最新版である。実装開始時とリリース時に各配布元を再確認し、新版を採用する場合は必須構成全体で互換性を検証する。確認先は[NeoForge Maven](https://maven.neoforged.net/releases/net/neoforged/neoforge)、[Create](https://www.curseforge.com/minecraft/mc-mods/create/files/all?version=1.21.1)、[TFC](https://www.curseforge.com/minecraft/mc-mods/terrafirmacraft/files/all?version=1.21.1)、[Patchouli](https://www.curseforge.com/minecraft/mc-mods/patchouli/files/all?version=1.21.1)とする。
-- **GR-003: アセット再利用。** [Powered TFC v0.4.3](https://github.com/lau-mods/powered-TFC/releases/tag/v0.4.3)を再利用元とし、必要な `assets/poweredtfc/` 内のblockstates、models、langおよび `data/poweredtfc/` 内のrecipe、loot_table、TFC item_size、item_size tagsを利用する。資産に含まれる名称、モデル参照、レシピ、翻訳キー、識別IDは原則維持する。不要な資産の採用は必須としない。
-- **GR-004: IDの継続性。** Mod IDは `poweredtfc` とし、既存のConverter 2種類とDisplay Link情報源2種類のIDを維持する。既存のワールド・データ・リソースとの整合性を優先する。
+- **GR-003: アセット再利用。** [Powered TFC v0.4.3](https://github.com/lau-mods/powered-TFC/releases/tag/v0.4.3)を再利用元とし、必要な `assets/poweredtfc/` 内のlangおよび `data/poweredtfc/` 内のrecipe、TFC item_size、item_size tagsを利用する。資産に含まれる名称、モデル参照、レシピ、翻訳キー、識別IDは原則維持する。不要な資産の採用は必須としない。
+- **GR-004: IDの継続性。** Mod IDは `poweredtfc` とし、Display Link情報源2種類のIDを維持する。既存のワールド・データ・リソースとの整合性を優先する。旧Converter 2種類（`poweredtfc:create_to_tfc_converter`、`poweredtfc:tfc_to_create_converter`）はF-003／F-004のGearbox連携へ置き換えて削除済みであり、設置済み・所持中のConverterはワールド読み込み時に失われる。
 - **GR-005: 実装からの独立。** 本書の達成判定は外部から観察できる振る舞いと公開されたデータ資産に基づく。既存版のソースコード、内部クラス、Mixin、メソッド名、イベント構成、内部ストレージ設計等の知識を前提にしない。
 - **GR-006: 一般的な互換性。** TFCとCreateが元来持つ動力網の制限、熱と自然冷却、レシピ管理、液体の入出力、ワールド保存・復元の規則を尊重する。追加機能が関係しない既存動作を変更しない。
 - **GR-007: 動作環境。** シングルプレイと専用サーバーを対象とし、設定、設備状態、加工中アイテムの温度および回転・液体状態について、再ログイン、チャンク再読み込み、ワールド保存・再開後も整合性を保つ。
@@ -303,7 +293,7 @@ Expected Result: 設定が安全に検証・補正または拒否され、値の
 - 対象のMinecraftバージョンは1.21.1に固定し、他バージョンへの移植を本プロジェクトの要件としない。
 - 依存Modの構成はGR-001に示したものだけを前提とする。依存関係を増やして機能を成立させることはしない。
 - エンチャントテーブル、ラピスラズリ、エンチャント素材に関する互換機能は対象外とする。
-- 新規登録する通常のブロックは原則としてConverter 2種類のみとし、独自の鉱石、金属、鉱脈、作物、Mob、世界生成要素等を追加しない。
+- 新規のブロック・アイテムを登録せず、独自の鉱石、金属、鉱脈、作物、Mob、世界生成要素等を追加しない。
 - 既存v0.4.3のアセットを参照するが、元実装のバイナリや内部ロジックへの依存、内部仕様の推測による再現を要求しない。
 - 温度、回転速度、Stress、液体量はTFCとCreateの公開仕様・ゲーム内単位に整合させる。精度差の受入判定では、浮動小数点の丸め誤差を考慮する。
 - 対象最新版同士の実動作互換性はリリース済みという事実だけでは保証されない。構築後の結合試験で確認する。

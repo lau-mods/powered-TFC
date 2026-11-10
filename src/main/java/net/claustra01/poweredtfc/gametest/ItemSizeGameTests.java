@@ -3,7 +3,6 @@ package net.claustra01.poweredtfc.gametest;
 import java.util.List;
 
 import net.claustra01.poweredtfc.PoweredTFC;
-import net.claustra01.poweredtfc.registry.PoweredTFCRegistry;
 import net.dries007.tfc.common.component.mold.Vessel;
 import net.dries007.tfc.common.component.size.ItemSizeManager;
 import net.dries007.tfc.common.component.size.Size;
@@ -46,7 +45,7 @@ public final class ItemSizeGameTests {
     );
 
     @GameTest(template = "empty", templateNamespace = "minecraft", batch = PoweredTFC.MOD_ID)
-    public static void allCreateItemsAndConvertersHaveOneClassification(GameTestHelper helper) {
+    public static void allCreateItemsHaveOneClassification(GameTestHelper helper) {
         int createItems = 0;
         for (Item item : BuiltInRegistries.ITEM) {
             ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
@@ -58,10 +57,6 @@ public final class ItemSizeGameTests {
 
         helper.assertTrue(createItems == 699,
             "Create 6.0.10 must register exactly 699 items, got " + createItems);
-        assertOneClassification(helper, PoweredTFCRegistry.CREATE_TO_TFC_CONVERTER_ITEM.get(),
-            ResourceLocation.fromNamespaceAndPath(PoweredTFC.MOD_ID, "create_to_tfc_converter"));
-        assertOneClassification(helper, PoweredTFCRegistry.TFC_TO_CREATE_CONVERTER_ITEM.get(),
-            ResourceLocation.fromNamespaceAndPath(PoweredTFC.MOD_ID, "tfc_to_create_converter"));
         helper.succeed();
     }
 

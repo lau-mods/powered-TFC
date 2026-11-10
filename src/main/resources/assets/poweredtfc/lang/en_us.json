@@ -1,6 +1,4 @@
 {
-  "block.poweredtfc.create_to_tfc_converter": "Power Converter (Create to TFC)",
-  "block.poweredtfc.tfc_to_create_converter": "Power Converter (TFC to Create)",
   "poweredtfc.display_source.tfc_crucible": "Crucible Temperature",
   "poweredtfc.display_source.tfc_blast_furnace": "Blast Furnace",
   "poweredtfc.display_source.no_heat": "No heat",
@@ -11,5 +9,7 @@
   "create.display_source.tfc_blast_furnace.input_count": "Input Count",
   "create.display_source.tfc_blast_furnace.catalyst_count": "Catalyst Count",
   "create.display_source.tfc_blast_furnace.fuel_count": "Fuel Count",
-  "create.display_source.tfc_blast_furnace.compact": "Compact"
+  "create.display_source.tfc_blast_furnace.compact": "Compact",
+  "tooltip.poweredtfc.create_gearbox": "Also drives adjacent TFC axles and gear boxes on its shaft faces",
+  "tooltip.poweredtfc.tfc_gear_box": "Also drives adjacent Create shafts and cogwheels on its open faces"
 }

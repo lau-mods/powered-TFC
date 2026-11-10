@@ -1,6 +1,5 @@
 package net.claustra01.poweredtfc;
 
-import com.simibubi.create.api.stress.BlockStressValues;
 import net.claustra01.poweredtfc.config.PoweredTFCConfig;
 import net.claustra01.poweredtfc.registry.PoweredTFCRegistry;
 import net.neoforged.bus.api.IEventBus;
@@ -20,12 +19,6 @@ public final class PoweredTFC {
     }
 
     private static void commonSetup(FMLCommonSetupEvent event) {
-        event.enqueueWork(() -> {
-            BlockStressValues.IMPACTS.register(PoweredTFCRegistry.CREATE_TO_TFC_CONVERTER.get(),
-                PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT::get);
-            BlockStressValues.CAPACITIES.register(PoweredTFCRegistry.TFC_TO_CREATE_CONVERTER.get(),
-                PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY::get);
-            PoweredTFCRegistry.associateDisplaySources();
-        });
+        event.enqueueWork(PoweredTFCRegistry::associateDisplaySources);
     }
 }

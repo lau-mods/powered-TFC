@@ -28,49 +28,37 @@
       "acId": "AC-F003-001",
       "report": "run/gametest-results.xml",
       "classname": "minecraft:empty",
-      "name": "createtotfcspeedfacesandnetwork"
+      "name": "creategearboxdrivestfcdevices"
     },
     {
       "acId": "AC-F003-002",
       "report": "run/gametest-results.xml",
       "classname": "minecraft:empty",
-      "name": "stressandrecipes"
-    },
-    {
-      "acId": "AC-F003-003",
-      "report": "run/gametest-results.xml",
-      "classname": "minecraft:empty",
-      "name": "createtotfcspeedfacesandnetwork"
+      "name": "creategearboxdrivestfcdevices"
     },
     {
       "acId": "AC-F004-001",
       "report": "run/gametest-results.xml",
       "classname": "minecraft:empty",
-      "name": "tfctocreatespeednoinputandloop"
+      "name": "tfcgearboxdrivescreatedevices"
     },
     {
       "acId": "AC-F004-002",
       "report": "run/gametest-results.xml",
       "classname": "minecraft:empty",
-      "name": "stressandrecipes"
-    },
-    {
-      "acId": "AC-F004-003",
-      "report": "run/gametest-results.xml",
-      "classname": "minecraft:empty",
-      "name": "tfctocreatespeednoinputandloop"
+      "name": "tfcgearboxdrivescreatedevices"
     },
     {
       "acId": "AC-F005-001",
       "report": "run/gametest-results.xml",
       "classname": "minecraft:empty",
-      "name": "redstonestopandresume"
+      "name": "creategearboxdrivestfcdevices"
     },
     {
       "acId": "AC-F005-002",
       "report": "run/gametest-results.xml",
       "classname": "minecraft:empty",
-      "name": "redstonestopandresume"
+      "name": "gearboxloopdoesnotsustainpower"
     },
     {
       "acId": "AC-F006-001",
@@ -160,7 +148,7 @@
       "acId": "AC-F011-001",
       "report": "run/gametest-results.xml",
       "classname": "minecraft:empty",
-      "name": "allcreateitemsandconvertershaveoneclassification"
+      "name": "allcreateitemshaveoneclassification"
     },
     {
       "acId": "AC-F011-002",
@@ -182,14 +170,6 @@
     }
   ],
   "e2e": [
-    {
-      "acId": "AC-F005-001",
-      "scenario": "tests/e2e/converter-redstone.mjs"
-    },
-    {
-      "acId": "AC-F005-002",
-      "scenario": "tests/e2e/converter-redstone.mjs"
-    },
     {
       "acId": "AC-F008-001",
       "scenario": "tests/e2e/display-links.mjs"

@@ -1,4 +1,4 @@
-package net.claustra01.poweredtfc.converter;
+package net.claustra01.poweredtfc.kinetics;
 
 public final class MechanicalPowerConversion {
     private static final double RADIANS_PER_REVOLUTION = Math.PI * 2.0;

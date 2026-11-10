@@ -8,6 +8,8 @@
     "BasinRecipeMixin",
     "BlazeBurnerBlockEntityMixin",
     "EncasedFanBlockEntityMixin",
+    "GearboxBlockEntityMixin",
+    "KineticBlockEntityMixin",
     "SequencedAssemblyRecipeMixin"
   ],
   "injectors": {

@@ -26,8 +26,8 @@ public final class PoweredTFCConfig {
         SPEED_MULTIPLIER = builder.defineInRange("speedMultiplier", 1.0, 0.0, 100.0);
         builder.pop();
         builder.push("mechanical_converters");
-        CREATE_TO_TFC_STRESS_IMPACT = builder.defineInRange("createToTfcStressImpact", 64, 0, 16384);
-        TFC_TO_CREATE_STRESS_CAPACITY = builder.defineInRange("tfcToCreateStressCapacity", 64, 0, 16384);
+        CREATE_TO_TFC_STRESS_IMPACT = builder.defineInRange("createToTfcStressImpact", 32, 0, 16384);
+        TFC_TO_CREATE_STRESS_CAPACITY = builder.defineInRange("tfcToCreateStressCapacity", 32, 0, 16384);
         builder.pop();
         SPEC = builder.build();
     }

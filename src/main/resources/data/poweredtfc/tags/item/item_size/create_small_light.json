@@ -460,8 +460,6 @@
     "create:yellow_table_cloth",
     "create:yellow_valve_handle",
     "create:zinc_block",
-    "create:zinc_ore",
-    "poweredtfc:create_to_tfc_converter",
-    "poweredtfc:tfc_to_create_converter"
+    "create:zinc_ore"
   ]
 }
