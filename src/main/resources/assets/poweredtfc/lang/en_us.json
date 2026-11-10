@@ -10,6 +10,6 @@
   "create.display_source.tfc_blast_furnace.catalyst_count": "Catalyst Count",
   "create.display_source.tfc_blast_furnace.fuel_count": "Fuel Count",
   "create.display_source.tfc_blast_furnace.compact": "Compact",
-  "tooltip.poweredtfc.create_gearbox": "Also drives adjacent TFC axles and gear boxes on its shaft faces",
-  "tooltip.poweredtfc.tfc_gear_box": "Also drives adjacent Create shafts and cogwheels on its open faces"
+  "tooltip.poweredtfc.create_gearbox": "Can power TFC axles",
+  "tooltip.poweredtfc.tfc_gear_box": "Can power Create shafts"
 }
