@@ -215,6 +215,84 @@
       "report": "run/gametest-results.xml",
       "classname": "minecraft:empty",
       "name": "electricburneroptionalinstallkeepsblazestages"
+    },
+    {
+      "acId": "AC-F015-001",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "fireandlavacaps"
+    },
+    {
+      "acId": "AC-F015-002",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "watercoolingfloor"
+    },
+    {
+      "acId": "AC-F015-003",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "solidoutputheatingrecipes"
+    },
+    {
+      "acId": "AC-F015-004",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "fluidoutputkeepsinput"
+    },
+    {
+      "acId": "AC-F015-005",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "mediaplacementshorizontal"
+    },
+    {
+      "acId": "AC-F015-005",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "mediaplacementsvertical"
+    },
+    {
+      "acId": "AC-F015-005",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "airflowrestrictions"
+    },
+    {
+      "acId": "AC-F015-005",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "normalwindandstoppedfan"
+    },
+    {
+      "acId": "AC-F015-005",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "waterblockedandstopped"
+    },
+    {
+      "acId": "AC-F015-005",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "createprocessingpreserved"
+    },
+    {
+      "acId": "AC-F015-005",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "savereloadpersistsheat"
+    },
+    {
+      "acId": "AC-F015-006",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "fantemperatureconfigdefaults"
+    },
+    {
+      "acId": "AC-F015-006",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "fantemperatureconfiglivereload"
     }
   ],
   "e2e": [

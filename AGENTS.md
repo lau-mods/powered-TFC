@@ -17,7 +17,8 @@ Basin の液体入力は独立した4槽（各1000 mB）とし、Basin、Mixing�
 Create 6.0.10 の699 item registry IDは、v0.4.3の値に基づき、`data/poweredtfc/tfc/item_size/create_<size>_<weight>.json` から対応する `poweredtfc:item_size/create_<size>_<weight>` tagを参照して、それぞれ厳密に1つのTFC Size／Weightへ分類する。
 Create Low-HeatedのBasic Burnerは、server tickで点火中かつ `low_heated.basicBurnerHeat`（既定400℃、0..10000）が正のときだけ直上のTFC受熱設備へ熱を供給し、消火中・0では供給しない。`#createlowheated:burner_starters` へ `tfc:firestarter` と `tfc:flint_and_pyrite` を `replace:false` で追加し、既存の着火具と消耗規則を維持する。
 More Create BurnersのElectric Burnerは、server tickで同じアップグレード状態の最大蓄熱量が正のとき、`蓄熱率 = 現在蓄熱量 / 最大蓄熱量`、`出力上限 = 信号なしなら1、信号強度1..15なら信号強度/16`、上限温度を通常時 `blaze_burner.kindledHeat`・アップグレード時 `blaze_burner.seethingHeat` として `上限温度 × min(蓄熱率, 出力上限)` が正なら直上へ供給する。レッドストーン信号と設定は次の計算tickから反映する。
-COMMON config の9項目は `blaze_burner.*`、`low_heated.*`、`encased_fan.*`、`mechanical_converters.*` に置き、値は動作時に読み直す。`mechanical_converters.*` は互換のため名称を維持し、Gearbox連携の Stress Impact／Capacity に使う。
+水平・垂直のEncased Fanの気流が炎（`minecraft:fire`）、溶岩（流体の溶岩流を含む）、水（流体の水流を含む）を通過すると、気流の届く有効範囲のTFC温度対応アイテムへ毎server tick作用する。対象はDepot上、Mechanical Belt上、ドロップされたアイテムで、RPMやスタック数による倍率はなく、F-002の20 tickごとの水平送風とは独立する。炎は `encased_fan.fireHeat`（既定400℃）、溶岩は `encased_fan.lavaHeat`（既定1300℃）を上限としてTFCの熱容量に従い段階加熱し、上限を超えるアイテムを強制的に冷却しない。水は `encased_fan.waterCoolingRate`（既定8.0℃/tick）をTFCの設備温度変化倍率に掛けた速度で0℃を下限に冷却し、Createの洗浄は維持する。設定値は毎tick読み直し、0の媒体だけF-015の温度処理とTFC加熱レシピを止めてCreate本来の加工に従う。炎・溶岩では温度更新後にTFC加熱レシピを評価し、アイテムのみの出力なら入力量に比例した結果を1回生成して入力を置換する。液体を含む出力・温度不足・レシピなしでは入力の種類と個数を維持して温度だけを更新し、TFC温度対応品をCreateの燻製・精錬で失わせない。魂の炎・キャンプファイア・Blaze Burner・通常風は対象外とし、停止や気流外ではTFCの自然冷却に従う。
+COMMON config の12項目は `blaze_burner.*`、`low_heated.*`、`encased_fan.*`、`mechanical_converters.*` に置き、値は動作時に読み直す。`mechanical_converters.*` は互換のため名称を維持し、Gearbox連携の Stress Impact／Capacity に使う。
 
 ## Harness runtime
 

@@ -4,10 +4,12 @@
   "package": "net.claustra01.poweredtfc.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AirCurrentMixin",
     "BasinBlockEntityMixin",
     "BasinRecipeMixin",
     "BlazeBurnerBlockEntityMixin",
     "EncasedFanBlockEntityMixin",
+    "FanProcessingMixin",
     "GearboxBlockEntityMixin",
     "KineticBlockEntityMixin",
     "SequencedAssemblyRecipeMixin"

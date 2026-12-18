@@ -29,10 +29,16 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(PoweredTFC.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class IntegrationGameTests {
+    private static boolean reportConfigured;
+
     @BeforeBatch(batch = PoweredTFC.MOD_ID)
     public static void configureReport(ServerLevel level) throws ParserConfigurationException {
+        if (reportConfigured) {
+            return;
+        }
         String report = System.getProperty("poweredtfc.gametest.report");
         if (report != null) {
+            reportConfigured = true;
             GlobalTestReporter.replaceWith(new JUnitLikeTestReporter(new File(report)));
         }
     }

@@ -11,6 +11,9 @@ public final class PoweredTFCConfig {
     public static final ModConfigSpec.IntValue BASIC_BURNER_HEAT;
     public static final ModConfigSpec.IntValue BASE_AIR;
     public static final ModConfigSpec.DoubleValue SPEED_MULTIPLIER;
+    public static final ModConfigSpec.IntValue FIRE_HEAT;
+    public static final ModConfigSpec.IntValue LAVA_HEAT;
+    public static final ModConfigSpec.DoubleValue WATER_COOLING_RATE;
     public static final ModConfigSpec.IntValue CREATE_TO_TFC_STRESS_IMPACT;
     public static final ModConfigSpec.IntValue TFC_TO_CREATE_STRESS_CAPACITY;
 
@@ -28,6 +31,9 @@ public final class PoweredTFCConfig {
         builder.push("encased_fan");
         BASE_AIR = builder.defineInRange("baseAir", 100, 0, 10000);
         SPEED_MULTIPLIER = builder.defineInRange("speedMultiplier", 1.0, 0.0, 100.0);
+        FIRE_HEAT = builder.defineInRange("fireHeat", 400, 0, 10000);
+        LAVA_HEAT = builder.defineInRange("lavaHeat", 1300, 0, 10000);
+        WATER_COOLING_RATE = builder.defineInRange("waterCoolingRate", 8.0, 0.0, 10000.0);
         builder.pop();
         builder.push("mechanical_converters");
         CREATE_TO_TFC_STRESS_IMPACT = builder.defineInRange("createToTfcStressImpact", 32, 0, 16384);
