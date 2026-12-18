@@ -1,25 +1,46 @@
 {
+  "parallel": 3,
   "gradle": {
     "compile": "classes",
     "build": "build",
     "gameTest": "runGameTestServer"
   },
   "agents": {
+    "plan": {
+      "type": "opencode",
+      "command": "opencode",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "effort": "max"
+    },
     "implementation": {
-      "command": "codex",
-      "model": "gpt-5.6-sol",
-      "effort": "medium",
-      "fast": true
+      "type": "opencode",
+      "command": "opencode",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "effort": "high"
     },
     "codeReview": {
-      "command": "claude",
-      "model": "claude-opus-5-5",
-      "effort": "medium"
+      "type": "opencode",
+      "command": "opencode",
+      "initial": {
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "effort": "high"
+      },
+      "retry": {
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "effort": "high"
+      }
     },
     "e2eReview": {
-      "command": "claude",
-      "model": "claude-opus-5-5",
-      "effort": "medium"
+      "type": "opencode",
+      "command": "opencode",
+      "initial": {
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "effort": "high"
+      },
+      "retry": {
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "effort": "high"
+      }
     }
   },
   "runtime": {
