@@ -1,7 +1,6 @@
 {
-  "status": "complete",
-  "phase": "complete",
-  "current": null,
+  "status": "idle",
+  "active": [],
   "completed": [
     "M01",
     "M02",

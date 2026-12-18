@@ -124,6 +124,59 @@
         "AGENTS.md",
         "gametest sources"
       ]
+    },
+    {
+      "id": "M07",
+      "features": [
+        "F-013",
+        "F-014"
+      ],
+      "dependsOn": [
+        "M01",
+        "M02"
+      ],
+      "approach": "Build on M01's heat/mixin setup and M02's common config. Confirm exact APIs, block states, tick hooks, heat-storage fields and ignition behavior against the Create Low-Heated 1.21.1-6.0.10-2 and More Create Burners 1.21.1-0.3.6 JARs in .tmp. Declare both as optional dependencies in neoforge.mods.toml with minimum-range constraints and AFTER ordering, add compileOnly artifact wiring in build.gradle, and isolate optional-mod types behind conditionally applied optional mixin configs/plugins or mod-loaded integration entry points so base startup and dedicated-server class loading never resolve missing optional classes. Extend the M02 common config with low_heated.basicBurnerHeat (default 400, range 0..10000) while preserving the existing eight keys and their defaults; read values live so an existing 8-key file gains only the missing default. Add a shared direct-above TFC heat-delivery helper using HeatCapability.provideHeatTo on pos.above() with Direction.DOWN, skipping values <= 0. F-013: each server tick, if the Basic Burner is lit, supply the live low_heated.basicBurnerHeat value; skip when unlit or zero, leave side positions and other burners untouched, and let TFC control actual temperature and cooling. Add data/createlowheated/tags/item/burner_starters.json with replace:false adding tfc:firestarter and tfc:flint_and_pyrite while retaining the mod's existing starters and ignition consumption rules. F-014: each server tick, read the Electric Burner's current stored heat, upgrade state, redstone signal and the un-signalled maximum capacity for the same upgrade state; skip if max <= 0, compute charge ratio = current/max, output cap = signal <= 0 ? 1 : signal/16, upper limit = upgraded ? live blaze_burner.seethingHeat : live blaze_burner.kindledHeat, and temperature = upper * min(ratio, outputCap); supply only when > 0 and only directly above. Apply redstone and config changes from the next computed tick, keep Blaze Burner behavior independent, and do not let optional mods alter F-001. Test base, base+Create Low-Heated and base+More Create Burners separately (never both optional mods together): server startup/class loading, above-only supply, lit/unlit, 0/50/100% ratios for normal/upgraded, signal cap and release, live config including 0, old-config preservation, all three igniters, TFC natural cooling, and unchanged Blaze Burner stages. Update AGENTS.md and acceptance/runtime test manifests.",
+      "scope": [
+        "build.gradle",
+        "src/main/templates/META-INF/neoforge.mods.toml",
+        "src/main/java/net/claustra01/poweredtfc/config/PoweredTFCConfig.java",
+        "src/main/java/net/claustra01/poweredtfc/heat/**",
+        "src/main/java/net/claustra01/poweredtfc/compat/createlowheated/**",
+        "src/main/java/net/claustra01/poweredtfc/compat/moreburners/**",
+        "src/main/java/net/claustra01/poweredtfc/mixin/** (optional burner mixins and mixin plugin)",
+        "src/main/resources/poweredtfc.mixins.json",
+        "src/main/resources/poweredtfc.createlowheated.mixins.json",
+        "src/main/resources/poweredtfc.moreburners.mixins.json",
+        "src/main/resources/data/createlowheated/tags/item/burner_starters.json",
+        "src/main/java/net/claustra01/poweredtfc/gametest/**",
+        "tests/acceptance.json",
+        "tests/e2e/**",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "M08",
+      "features": [
+        "F-015"
+      ],
+      "dependsOn": [
+        "M01",
+        "M02",
+        "M07"
+      ],
+      "approach": "Build on M01/M02's fan integration and, after M07's shared config and mixin edits, extend PoweredTFCConfig again with encased_fan.fireHeat (400, 0..10000), encased_fan.lavaHeat (1300, 0..10000) and encased_fan.waterCoolingRate (8.0, 0..10000), preserving all existing values and supplying defaults for old files. Read all three values live on every temperature step so reloads affect an active fan immediately; zero disables only that medium's TFC temperature/recipe handling while leaving Create processing intact. Confirm Create 6.0.10 AirCurrent/FanProcessing and TFC 4.2.12 HeatCapability/HeatingRecipe APIs from source/JAR. Reuse Create's AirCurrent geometry and reach so horizontal/vertical flow, direction, range, pushing/pulling and occlusion stay authoritative, but classify the TFC medium only from exact minecraft:fire, lava fluid including flowing lava, or water fluid including flowing water; exclude soul fire, campfires, blaze burners, normal wind and other catalysts. Use narrow mixins on AirCurrent/FanProcessing to run a TFC handler every server tick for each item stack in both existing item paths: dropped ItemEntities and TransportedItemStackHandlerBehaviour (Depot and Mechanical Belt), independent of F-002's 20-tick horizontal bellows air supply and without RPM, stack-count or Create processing-time multipliers. Only items with a TFC heat definition/component are affected, creating/updating heat components as TFC does. Fire/lava heat gradually using TFC heat capacity/heating rules toward the live cap, never cooling items already above the cap. Water cools by the live rate scaled by TFC's device temperature-change multiplier, clamped at 0, without running TFC heating recipes, then lets Create splashing/washing run normally. After the fire/lava temperature update, and only while that medium's config is > 0, evaluate TFC heating recipes at the new temperature: if the output is item-only, assemble the recipe result once with its components/food data, scale output by input count, convert/consume the input stack safely and skip Create smoking/blasting; if any output includes fluid, keep the original item and count unchanged and only update temperature; if no recipe, temperature is insufficient, or output includes fluid, protect TFC heat-capable stacks from Create smoking/blasting so they cannot be lost or duplicated. Do not suppress Create processing for non-heat-capable items, disabled media, water, or non-table heat sources. Persist/sync component changes and handle conversion splits for dropped items, depots and belts, with TFC natural cooling resuming after fan stop/airflow loss. Test with default settings and a test heating recipe having item+fluid output: fire 400 cap, lava 1300 cap, no forced cooling when moving hot item to fire, water <= 8 C/tick floor at 0, beef count/food conversion at >= 200 C, unfired jug remaining at 1300 C, copper and fluid-output inputs retaining type/count/temperature beyond Create processing time, depot/belt/dropped items, horizontal/vertical/blocked/stopped/normal-wind/soul-fire/burner cases, unchanged F-002 air and vanilla Create smoking/blasting/washing, old-config defaults and live reload of 300/1200/4.0 and individual zeros, and save/reload. Run compileJava, build, runGameTestServer, JSON validation and dedicated-server startup; update AGENTS.md.",
+      "scope": [
+        "src/main/java/net/claustra01/poweredtfc/config/PoweredTFCConfig.java",
+        "src/main/java/net/claustra01/poweredtfc/fan/**",
+        "src/main/java/net/claustra01/poweredtfc/heat/**",
+        "src/main/java/net/claustra01/poweredtfc/air/**",
+        "src/main/java/net/claustra01/poweredtfc/mixin/** (AirCurrent/FanProcessing and fan-related mixins)",
+        "src/main/resources/poweredtfc.mixins.json",
+        "src/main/java/net/claustra01/poweredtfc/gametest/**",
+        "tests/acceptance.json",
+        "tests/e2e/**",
+        "AGENTS.md"
+      ]
     }
   ]
 }
