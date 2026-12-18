@@ -283,6 +283,24 @@
       "name": "savereloadpersistsheat"
     },
     {
+      "acId": "AC-F015-005",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "flowingmediaandfiredmolds"
+    },
+    {
+      "acId": "AC-F015-005",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "excludedcatalystendsheating"
+    },
+    {
+      "acId": "AC-F015-005",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "beltsegmentheatscontrollerinventory"
+    },
+    {
       "acId": "AC-F015-006",
       "report": "run/gametest-results.xml",
       "classname": "minecraft:empty",

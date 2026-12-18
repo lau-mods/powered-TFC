@@ -6,6 +6,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.xml.parsers.ParserConfigurationException;
+
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
@@ -21,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -53,11 +56,29 @@ import net.neoforged.neoforge.items.IItemHandler;
 @PrefixGameTestTemplate(false)
 public final class OptionalBurnerGameTests {
     private static final float EPSILON = 0.001f;
+    private static final String BASIC_BLAZE_BATCH = "poweredtfc_basic_blaze";
+    private static final String BASIC_RELOAD_BATCH = "poweredtfc_basic_reload";
+    private static final String ELECTRIC_RELOAD_BATCH = "poweredtfc_electric_reload";
 
-    @GameTest(template = "empty", templateNamespace = "minecraft", batch = PoweredTFC.MOD_ID,
+    @BeforeBatch(batch = BASIC_BLAZE_BATCH)
+    public static void configureBasicBlazeReport(ServerLevel level) throws ParserConfigurationException {
+        IntegrationGameTests.configureReport(level);
+    }
+
+    @BeforeBatch(batch = BASIC_RELOAD_BATCH)
+    public static void configureBasicReloadReport(ServerLevel level) throws ParserConfigurationException {
+        IntegrationGameTests.configureReport(level);
+    }
+
+    @BeforeBatch(batch = ELECTRIC_RELOAD_BATCH)
+    public static void configureElectricReloadReport(ServerLevel level) throws ParserConfigurationException {
+        IntegrationGameTests.configureReport(level);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = BASIC_BLAZE_BATCH,
         timeoutTicks = 120)
     public static void basicBurnerLitAboveOnlyAndCooling(GameTestHelper helper) {
-        if (!isPresent(BasicBurnerHeat.BLOCK_ID)) {
+        if (!isPresent(helper, BasicBurnerHeat.BLOCK_ID)) {
             helper.succeed();
             return;
         }
@@ -110,7 +131,7 @@ public final class OptionalBurnerGameTests {
     @GameTest(template = "empty", templateNamespace = "minecraft", batch = PoweredTFC.MOD_ID,
         timeoutTicks = 90)
     public static void basicBurnerOptionalInstallKeepsBlazeStages(GameTestHelper helper) {
-        if (isPresent(BasicBurnerHeat.BLOCK_ID)) {
+        if (isPresent(helper, BasicBurnerHeat.BLOCK_ID)) {
             BlockPos optionalPos = helper.absolutePos(new BlockPos(5, 2, 2));
             Block optionalBlock = BuiltInRegistries.BLOCK.get(BasicBurnerHeat.BLOCK_ID);
             helper.getLevel().setBlockAndUpdate(optionalPos, optionalBlock.defaultBlockState());
@@ -120,7 +141,7 @@ public final class OptionalBurnerGameTests {
         runBlazeStageCheck(helper);
     }
 
-    @GameTest(template = "empty", templateNamespace = "minecraft", batch = PoweredTFC.MOD_ID,
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = BASIC_RELOAD_BATCH,
         timeoutTicks = 600)
     public static void basicBurnerHeatConfigReloadAndDefaults(GameTestHelper helper) {
         helper.assertTrue(PoweredTFCConfig.BASIC_BURNER_HEAT.getDefault() == 400,
@@ -137,18 +158,13 @@ public final class OptionalBurnerGameTests {
                 && PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT.getDefault() == 32
                 && PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY.getDefault() == 32,
             "Adding low_heated must preserve the existing eight defaults");
-        if (!isPresent(BasicBurnerHeat.BLOCK_ID)) {
+        if (!isPresent(helper, BasicBurnerHeat.BLOCK_ID)) {
             helper.succeed();
             return;
         }
 
         Path configFile = FMLPaths.CONFIGDIR.get().resolve("poweredtfc-common.toml");
-        int[] original = saveAllConfig();
-        byte[] originalBytes = readFileBytes(configFile);
-        Runnable restore = () -> {
-            restoreAllConfig(original);
-            writeFileBytes(configFile, originalBytes);
-        };
+        Runnable restore = ConfigTestSupport.capture(configFile);
         BlockPos burnerPos = helper.absolutePos(new BlockPos(2, 2, 2));
         BlockPos abovePos = burnerPos.above();
         Level level = helper.getLevel();
@@ -169,10 +185,11 @@ public final class OptionalBurnerGameTests {
             PoweredTFCConfig.SPEED_MULTIPLIER.set(1.5);
             PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT.set(33);
             PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY.set(34);
-            PoweredTFCConfig.BASIC_BURNER_HEAT.set(450);
+            // Keep the pre-reload supply below 400 so retained heat cannot mask the default.
+            PoweredTFCConfig.BASIC_BURNER_HEAT.set(300);
             PoweredTFCConfig.SPEC.afterReload();
             writeOldCommonConfig(configFile);
-            awaitConfig(helper, () -> PoweredTFCConfig.SMOULDERING_HEAT.get() == 80
+            ConfigTestSupport.awaitConfig(helper, () -> PoweredTFCConfig.SMOULDERING_HEAT.get() == 80
                     && PoweredTFCConfig.FADING_HEAT.get() == 1100
                     && PoweredTFCConfig.KINDLED_HEAT.get() == 1300
                     && PoweredTFCConfig.SEETHING_HEAT.get() == 1800
@@ -190,7 +207,7 @@ public final class OptionalBurnerGameTests {
                         restore.run();
                         throw failure;
                     }
-                    awaitConfig(helper, () -> PoweredTFCConfig.BASIC_BURNER_HEAT.get() == 600,
+                    ConfigTestSupport.awaitConfig(helper, () -> PoweredTFCConfig.BASIC_BURNER_HEAT.get() == 600,
                         "Reloading the config file must apply basicBurnerHeat 600", 80, restore,
                         () -> helper.runAfterDelay(2, () -> {
                             try {
@@ -201,11 +218,10 @@ public final class OptionalBurnerGameTests {
                                 restore.run();
                                 throw failure;
                             }
-                            awaitConfig(helper, () -> PoweredTFCConfig.BASIC_BURNER_HEAT.get() == 0,
+                            ConfigTestSupport.awaitConfig(helper, () -> PoweredTFCConfig.BASIC_BURNER_HEAT.get() == 0,
                                 "Reloading the config file must apply basicBurnerHeat 0", 80, restore,
                                 () -> {
-                                    level.setBlockAndUpdate(abovePos, Blocks.AIR.defaultBlockState());
-                                    blockCrucible(helper, abovePos);
+                                    replaceCrucible(helper, abovePos);
                                     helper.runAfterDelay(2, () -> {
                                         try {
                                             var heat = level.getCapability(BlockCapabilities.HEAT, abovePos,
@@ -216,8 +232,8 @@ public final class OptionalBurnerGameTests {
                                                 helper.absolutePos(new BlockPos(2, 3, 4)));
                                         } finally {
                                             restore.run();
-                                            helper.succeed();
                                         }
+                                        helper.succeed();
                                     });
                                 });
                         }));
@@ -235,7 +251,7 @@ public final class OptionalBurnerGameTests {
             helper.assertTrue(item != Items.AIR && new ItemStack(item).is(starters),
                 path + " must be a Basic Burner starter");
         }
-        boolean present = isPresent(BasicBurnerHeat.BLOCK_ID);
+        boolean present = isPresent(helper, BasicBurnerHeat.BLOCK_ID);
         if (present) {
             helper.assertTrue(new ItemStack(Items.FLINT_AND_STEEL).is(starters),
                 "The pre-existing flint_and_steel starter must remain in the tag");
@@ -283,7 +299,7 @@ public final class OptionalBurnerGameTests {
             "An upgraded Electric Burner at half charge must supply 900 degrees");
         helper.assertTrue(Math.abs(ElectricBurnerHeat.computeTemperature(1000, 1000, true, 0) - 1800) < EPSILON,
             "An upgraded Electric Burner at full charge must supply 1800 degrees");
-        if (!isPresent(ElectricBurnerHeat.BLOCK_ID)) {
+        if (!isPresent(helper, ElectricBurnerHeat.BLOCK_ID)) {
             helper.succeed();
             return;
         }
@@ -334,7 +350,7 @@ public final class OptionalBurnerGameTests {
             "Releasing the signal must restore normal Electric Burner output to 1300 degrees");
         helper.assertTrue(Math.abs(ElectricBurnerHeat.computeTemperature(1000, 1000, true, 0) - 1800) < EPSILON,
             "Releasing the signal must restore upgraded Electric Burner output to 1800 degrees");
-        if (!isPresent(ElectricBurnerHeat.BLOCK_ID)) {
+        if (!isPresent(helper, ElectricBurnerHeat.BLOCK_ID)) {
             helper.succeed();
             return;
         }
@@ -349,8 +365,13 @@ public final class OptionalBurnerGameTests {
             setCharge(helper, upgradedPos, 1.0);
         }));
         steps.add(new Step(1, () -> {
-            setRedstoneSignal(level, normalPos.north(), 8);
-            setRedstoneSignal(level, upgradedPos.north(), 8);
+            assertNear(helper, normalPos.above(), 1300, 40, "Normal burner must start at full output");
+            assertNear(helper, upgradedPos.above(), 1800, 50, "Upgraded burner must start at full output");
+            // A hot crucible retains heat when supply drops. Measure the next tick with cold receivers.
+            replaceCrucible(helper, normalPos.above());
+            replaceCrucible(helper, upgradedPos.above());
+            setRedstoneSignal(helper, normalPos, 8);
+            setRedstoneSignal(helper, upgradedPos, 8);
             setCharge(helper, normalPos, 1.0);
             setCharge(helper, upgradedPos, 1.0);
         }));
@@ -359,8 +380,8 @@ public final class OptionalBurnerGameTests {
                 "Signal strength 8 must cap the normal Electric Burner at 650 degrees");
             assertNear(helper, upgradedPos.above(), 900, 30,
                 "Signal strength 8 must cap the upgraded Electric Burner at 900 degrees");
-            setRedstoneSignal(level, normalPos.north(), 0);
-            setRedstoneSignal(level, upgradedPos.north(), 0);
+            setRedstoneSignal(helper, normalPos, 0);
+            setRedstoneSignal(helper, upgradedPos, 0);
             setCharge(helper, normalPos, 1.0);
             setCharge(helper, upgradedPos, 1.0);
         }));
@@ -374,7 +395,7 @@ public final class OptionalBurnerGameTests {
         runSteps(helper, steps, 0);
     }
 
-    @GameTest(template = "empty", templateNamespace = "minecraft", batch = PoweredTFC.MOD_ID,
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = ELECTRIC_RELOAD_BATCH,
         timeoutTicks = 80)
     public static void electricBurnerUpperHeatConfig(GameTestHelper helper) {
         int originalKindled = PoweredTFCConfig.KINDLED_HEAT.get();
@@ -384,7 +405,7 @@ public final class OptionalBurnerGameTests {
             "Normal Electric Burner default upper limit must be kindledHeat");
         helper.assertTrue(Math.abs(ElectricBurnerHeat.computeTemperature(1000, 1000, true, 0) - 1800) < EPSILON,
             "Upgraded Electric Burner default upper limit must be seethingHeat");
-        if (!isPresent(ElectricBurnerHeat.BLOCK_ID)) {
+        if (!isPresent(helper, ElectricBurnerHeat.BLOCK_ID)) {
             helper.succeed();
             return;
         }
@@ -413,10 +434,8 @@ public final class OptionalBurnerGameTests {
             PoweredTFCConfig.KINDLED_HEAT.set(0);
             PoweredTFCConfig.SEETHING_HEAT.set(0);
             PoweredTFCConfig.SPEC.afterReload();
-            level.setBlockAndUpdate(normalPos.above(), Blocks.AIR.defaultBlockState());
-            level.setBlockAndUpdate(normalPos.above(), TFCBlocks.CRUCIBLE.get().defaultBlockState());
-            level.setBlockAndUpdate(upgradedPos.above(), Blocks.AIR.defaultBlockState());
-            level.setBlockAndUpdate(upgradedPos.above(), TFCBlocks.CRUCIBLE.get().defaultBlockState());
+            replaceCrucible(helper, normalPos.above());
+            replaceCrucible(helper, upgradedPos.above());
         }));
         steps.add(new Step(2, () -> {
             try {
@@ -427,8 +446,8 @@ public final class OptionalBurnerGameTests {
                     "Zero Electric Burner upper heat settings must stop all heat supply");
             } finally {
                 restoreUpperConfig(original);
-                helper.succeed();
             }
+            helper.succeed();
         }));
         runSteps(helper, steps, 0);
     }
@@ -436,7 +455,7 @@ public final class OptionalBurnerGameTests {
     @GameTest(template = "empty", templateNamespace = "minecraft", batch = PoweredTFC.MOD_ID,
         timeoutTicks = 90)
     public static void electricBurnerOptionalInstallKeepsBlazeStages(GameTestHelper helper) {
-        if (isPresent(ElectricBurnerHeat.BLOCK_ID)) {
+        if (isPresent(helper, ElectricBurnerHeat.BLOCK_ID)) {
             BlockPos optionalPos = helper.absolutePos(new BlockPos(5, 2, 2));
             Block optionalBlock = BuiltInRegistries.BLOCK.get(ElectricBurnerHeat.BLOCK_ID);
             helper.getLevel().setBlockAndUpdate(optionalPos, optionalBlock.defaultBlockState());
@@ -516,10 +535,18 @@ public final class OptionalBurnerGameTests {
         MoreBurnersTestSupport.setCharge(helper.getLevel(), pos, ratio);
     }
 
-    private static void setRedstoneSignal(Level level, BlockPos pos, int power) {
-        BlockState state = power <= 0 ? Blocks.AIR.defaultBlockState()
-            : Blocks.REDSTONE_WIRE.defaultBlockState().setValue(BlockStateProperties.POWER, power);
-        level.getChunkAt(pos).setBlockState(pos, state, false);
+    private static void setRedstoneSignal(GameTestHelper helper, BlockPos burner, int power) {
+        Level level = helper.getLevel();
+        BlockPos pos = burner.north();
+        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos, power == 0 ? Blocks.AIR.defaultBlockState()
+            : Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE.defaultBlockState().setValue(BlockStateProperties.POWER, power));
+        helper.assertTrue(level.getBestNeighborSignal(burner) == power, "Burner must receive signal " + power);
+    }
+
+    private static void replaceCrucible(GameTestHelper helper, BlockPos pos) {
+        helper.getLevel().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        blockCrucible(helper, pos);
     }
 
     private static void fuelBasicBurner(GameTestHelper helper, BlockPos pos) {
@@ -585,8 +612,19 @@ public final class OptionalBurnerGameTests {
         return state.hasProperty(lit) && state.getValue(lit);
     }
 
-    private static boolean isPresent(ResourceLocation id) {
-        return BuiltInRegistries.BLOCK.get(id) != Blocks.AIR;
+    private static boolean isPresent(GameTestHelper helper, ResourceLocation id) {
+        boolean present = BuiltInRegistries.BLOCK.containsKey(id);
+        // The existing GameTest runs use separate game directories.
+        String expected = switch (FMLPaths.GAMEDIR.get().getFileName().toString()) {
+            case "run-lowheated" -> "createlowheated";
+            case "run-moreburners" -> "moreburners";
+            default -> null;
+        };
+        if (expected != null) {
+            helper.assertTrue(present == expected.equals(id.getNamespace()),
+                "Expected burner configuration " + expected + ", found " + id + " present=" + present);
+        }
+        return present;
     }
 
     private static void blockCrucible(GameTestHelper helper, BlockPos pos) {
@@ -644,30 +682,6 @@ public final class OptionalBurnerGameTests {
         PoweredTFCConfig.SPEC.afterReload();
     }
 
-    private static int[] saveAllConfig() {
-        return new int[] {
-            PoweredTFCConfig.SMOULDERING_HEAT.get(), PoweredTFCConfig.FADING_HEAT.get(),
-            PoweredTFCConfig.KINDLED_HEAT.get(), PoweredTFCConfig.SEETHING_HEAT.get(),
-            PoweredTFCConfig.BASIC_BURNER_HEAT.get(), PoweredTFCConfig.BASE_AIR.get(),
-            (int) Math.round(PoweredTFCConfig.SPEED_MULTIPLIER.get()),
-            PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT.get(),
-            PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY.get()
-        };
-    }
-
-    private static void restoreAllConfig(int[] values) {
-        PoweredTFCConfig.SMOULDERING_HEAT.set(values[0]);
-        PoweredTFCConfig.FADING_HEAT.set(values[1]);
-        PoweredTFCConfig.KINDLED_HEAT.set(values[2]);
-        PoweredTFCConfig.SEETHING_HEAT.set(values[3]);
-        PoweredTFCConfig.BASIC_BURNER_HEAT.set(values[4]);
-        PoweredTFCConfig.BASE_AIR.set(values[5]);
-        PoweredTFCConfig.SPEED_MULTIPLIER.set((double) values[6]);
-        PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT.set(values[7]);
-        PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY.set(values[8]);
-        PoweredTFCConfig.SPEC.afterReload();
-    }
-
     private static void writeOldCommonConfig(Path path) {
         try {
             Files.writeString(path, """
@@ -696,40 +710,6 @@ public final class OptionalBurnerGameTests {
             file.set("low_heated.basicBurnerHeat", heat);
             file.save();
         }
-    }
-
-    private static byte[] readFileBytes(Path path) {
-        try {
-            return Files.exists(path) ? Files.readAllBytes(path) : null;
-        } catch (IOException exception) {
-            throw new RuntimeException(exception);
-        }
-    }
-
-    private static void writeFileBytes(Path path, byte[] bytes) {
-        try {
-            if (bytes == null) {
-                Files.deleteIfExists(path);
-            } else {
-                Files.write(path, bytes);
-            }
-        } catch (IOException exception) {
-            throw new RuntimeException(exception);
-        }
-    }
-
-    private static void awaitConfig(GameTestHelper helper, java.util.function.BooleanSupplier condition,
-        String message, int remaining, Runnable restore, Runnable onReady) {
-        if (condition.getAsBoolean()) {
-            onReady.run();
-            return;
-        }
-        if (remaining <= 0) {
-            restore.run();
-            helper.assertTrue(false, message);
-            return;
-        }
-        helper.runAfterDelay(2, () -> awaitConfig(helper, condition, message, remaining - 1, restore, onReady));
     }
 
     private static void runSteps(GameTestHelper helper, List<Step> steps, int index) {

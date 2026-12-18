@@ -18,6 +18,7 @@ Create 6.0.10 の699 item registry IDは、v0.4.3の値に基づき、`data/powe
 Create Low-HeatedのBasic Burnerは、server tickで点火中かつ `low_heated.basicBurnerHeat`（既定400℃、0..10000）が正のときだけ直上のTFC受熱設備へ熱を供給し、消火中・0では供給しない。`#createlowheated:burner_starters` へ `tfc:firestarter` と `tfc:flint_and_pyrite` を `replace:false` で追加し、既存の着火具と消耗規則を維持する。
 More Create BurnersのElectric Burnerは、server tickで同じアップグレード状態の最大蓄熱量が正のとき、`蓄熱率 = 現在蓄熱量 / 最大蓄熱量`、`出力上限 = 信号なしなら1、信号強度1..15なら信号強度/16`、上限温度を通常時 `blaze_burner.kindledHeat`・アップグレード時 `blaze_burner.seethingHeat` として `上限温度 × min(蓄熱率, 出力上限)` が正なら直上へ供給する。レッドストーン信号と設定は次の計算tickから反映する。
 水平・垂直のEncased Fanの気流が炎（`minecraft:fire`）、溶岩（流体の溶岩流を含む）、水（流体の水流を含む）を通過すると、気流の届く有効範囲のTFC温度対応アイテムへ毎server tick作用する。対象はDepot上、Mechanical Belt上、ドロップされたアイテムで、RPMやスタック数による倍率はなく、F-002の20 tickごとの水平送風とは独立する。炎は `encased_fan.fireHeat`（既定400℃）、溶岩は `encased_fan.lavaHeat`（既定1300℃）を上限としてTFCの熱容量に従い段階加熱し、上限を超えるアイテムを強制的に冷却しない。水は `encased_fan.waterCoolingRate`（既定8.0℃/tick）をTFCの設備温度変化倍率に掛けた速度で0℃を下限に冷却し、Createの洗浄は維持する。設定値は毎tick読み直し、0の媒体だけF-015の温度処理とTFC加熱レシピを止めてCreate本来の加工に従う。炎・溶岩では温度更新後にTFC加熱レシピを評価し、アイテムのみの出力なら入力量に比例した結果を1回生成して入力を置換する。液体を含む出力・温度不足・レシピなしでは入力の種類と個数を維持して温度だけを更新し、TFC温度対応品をCreateの燻製・精錬で失わせない。魂の炎・キャンプファイア・Blaze Burner・通常風は対象外とし、停止や気流外ではTFCの自然冷却に従う。
+F-015は焼成済み鋳型などの既存の温度Capability・HeatComponentを優先し、必要な場合だけ加熱定義から補う。気流が別のCreate加工媒体を通過すると前の媒体の効果は終了する。Belt上の温度変更はインベントリを保持するコントローラーから同期する。
 COMMON config の12項目は `blaze_burner.*`、`low_heated.*`、`encased_fan.*`、`mechanical_converters.*` に置き、値は動作時に読み直す。`mechanical_converters.*` は互換のため名称を維持し、Gearbox連携の Stress Impact／Capacity に使う。
 
 ## Harness runtime
@@ -52,7 +53,9 @@ COMMON config の12項目は `blaze_burner.*`、`low_heated.*`、`encased_fan.*`
 - 解析物や補助スクリプトは Git 管理外の `.tmp/` に置く。
   依存 JAR、runtime、ビルド生成物を commit しない。
 - 製品コードの途中確認は `./gradlew compileJava`、完了確認は `./gradlew build`。
-- GameTest は `./gradlew runGameTestServer` で実行する。最大heapは3 GiBで、JUnit XMLは `run/gametest-results.xml` に出力する。
+- HarnessのGameTestは基本構成の `./gradlew runGameTestServer` を実行し、`tests/acceptance.json` で `run/gametest-results.xml` を照合する。最大heapは各サーバー3 GiB。
+  F-013は `./gradlew runCreateLowHeatedGameTestServer`、F-014は `./gradlew runMoreBurnersGameTestServer` を個別に実行し、それぞれ `run-lowheated/`、`run-moreburners/` の `gametest-results.xml` を確認する。基本構成の成功だけでは任意Mod導入時の検証は完了しない。
+  COMMON configを変更するテストは専用バッチに分ける。供給温度を下げた直後の測定には残熱のないCrucibleを使う。
   JSON を変更した場合は構文と参照先の整合性も確認する。
 - ユーザーに見える挙動、依存関係、ID、検証手順を変更した場合は本書も更新する。
 

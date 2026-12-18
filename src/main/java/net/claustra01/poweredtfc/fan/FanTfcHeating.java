@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
 import com.simibubi.create.content.kinetics.belt.behaviour.TransportedItemStackHandlerBehaviour;
 import com.simibubi.create.content.kinetics.belt.behaviour.TransportedItemStackHandlerBehaviour.TransportedResult;
 import com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack;
@@ -172,9 +173,10 @@ public final class FanTfcHeating {
         Medium lastMedium = Medium.NONE;
         Segment current = null;
         for (int offset = start; pushing ? offset <= end : offset >= end; offset += step) {
-            BlockState state = level.getBlockState(sourcePos.relative(direction, offset));
-            Medium atOffset = classify(state);
-            if (atOffset != Medium.NONE) {
+            BlockPos pos = sourcePos.relative(direction, offset);
+            Medium atOffset = classify(level.getBlockState(pos));
+            // Another Create catalyst starts a new segment even when it has no TFC effect.
+            if (atOffset != Medium.NONE || (lastMedium != Medium.NONE && FanProcessingType.getAt(level, pos) != null)) {
                 lastMedium = atOffset;
             }
             if (current == null) {
@@ -201,7 +203,7 @@ public final class FanTfcHeating {
         TransportedItemStackHandlerBehaviour behaviour, BlockPos sourcePos, Direction direction) {
         BlockPos pos = behaviour.getPos();
         Medium direct = classify(level.getBlockState(pos));
-        if (direct != Medium.NONE) {
+        if (direct != Medium.NONE || FanProcessingType.getAt(level, pos) != null) {
             return direct;
         }
         int offset = (pos.getX() - sourcePos.getX()) * direction.getStepX()
@@ -217,10 +219,10 @@ public final class FanTfcHeating {
         if (state.is(Blocks.FIRE)) {
             return Medium.FIRE;
         }
-        if (state.getFluidState().is(Fluids.LAVA)) {
+        if (Fluids.LAVA.isSame(state.getFluidState().getType())) {
             return Medium.LAVA;
         }
-        if (state.getFluidState().is(Fluids.WATER)) {
+        if (Fluids.WATER.isSame(state.getFluidState().getType())) {
             return Medium.WATER;
         }
         return Medium.NONE;
@@ -270,16 +272,17 @@ public final class FanTfcHeating {
         }
         if (processed.changed) {
             item.stack = processed.stack;
-            if (behaviour.blockEntity != null) {
-                behaviour.blockEntity.setChanged();
-                behaviour.blockEntity.notifyUpdate();
+            var owner = behaviour.blockEntity instanceof BeltBlockEntity belt
+                ? belt.getControllerBE() : behaviour.blockEntity;
+            if (owner != null) {
+                owner.notifyUpdate();
             }
         }
         return TransportedResult.doNothing();
     }
 
     private static Processed processStack(Level level, ItemStack original, Medium medium) {
-        if (original.isEmpty() || HeatCapability.getDefinition(original) == null) {
+        if (original.isEmpty()) {
             return null;
         }
         return switch (medium) {
@@ -301,11 +304,7 @@ public final class FanTfcHeating {
 
     private static Processed heat(ItemStack original, int cap) {
         ItemStack stack = original.copy();
-        boolean hadHeat = HeatCapability.has(stack);
-        if (!ensureHeatComponent(stack)) {
-            return null;
-        }
-        IHeat heat = HeatCapability.get(stack);
+        IHeat heat = getOrCreateHeat(stack);
         if (heat == null) {
             return null;
         }
@@ -325,36 +324,37 @@ public final class FanTfcHeating {
                 }
             }
         }
-        boolean changed = !hadHeat || after != before;
+        boolean changed = after != before || HeatCapability.has(stack) != HeatCapability.has(original);
         return new Processed(changed ? stack : null, null, changed, true);
     }
 
     private static Processed cool(ItemStack original, double rate) {
         ItemStack stack = original.copy();
-        boolean hadHeat = HeatCapability.has(stack);
-        if (!ensureHeatComponent(stack)) {
+        IHeat heat = getOrCreateHeat(stack);
+        if (heat == null) {
             return null;
         }
-        float current = HeatCapability.getTemperature(stack);
+        float current = heat.getTemperature();
         double scaledRate = rate * TFCConfig.SERVER.deviceHeatingModifier.get();
         float updated = Math.max(0.0f, current - (float) scaledRate);
-        boolean changed = !hadHeat || updated != current;
+        boolean changed = updated != current || HeatCapability.has(stack) != HeatCapability.has(original);
         if (changed) {
-            HeatCapability.setTemperature(stack, updated);
+            heat.setTemperature(updated);
         }
         return new Processed(changed ? stack : null, null, changed, false);
     }
 
-    private static boolean ensureHeatComponent(ItemStack stack) {
-        if (HeatCapability.has(stack)) {
-            return true;
+    private static IHeat getOrCreateHeat(ItemStack stack) {
+        IHeat heat = HeatCapability.get(stack);
+        if (heat != null) {
+            return heat;
         }
         HeatDefinition definition = HeatCapability.getDefinition(stack);
         if (definition == null) {
-            return false;
+            return null;
         }
         stack.set(TFCComponents.HEAT, HeatComponent.of(definition));
-        return true;
+        return HeatCapability.get(stack);
     }
 
     private static List<ItemStack> scaleOutputs(ItemStack single, int inputCount) {

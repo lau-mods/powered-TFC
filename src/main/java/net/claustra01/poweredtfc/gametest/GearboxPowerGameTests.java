@@ -1,5 +1,9 @@
 package net.claustra01.poweredtfc.gametest;
 
+import java.util.List;
+
+import javax.xml.parsers.ParserConfigurationException;
+
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
@@ -12,7 +16,6 @@ import net.claustra01.poweredtfc.air.EncasedFanAir;
 import net.claustra01.poweredtfc.config.PoweredTFCConfig;
 import net.claustra01.poweredtfc.heat.BlazeBurnerHeat;
 import net.claustra01.poweredtfc.kinetics.MechanicalPowerConversion;
-import java.util.List;
 import net.dries007.tfc.common.blockentities.CharcoalForgeBlockEntity;
 import net.dries007.tfc.common.blockentities.rotation.CreativeRotationBlockEntity;
 import net.dries007.tfc.common.blockentities.rotation.RotatingBlockEntity;
@@ -25,10 +28,12 @@ import net.dries007.tfc.util.rotation.RotationNetworkManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -170,8 +175,14 @@ public final class GearboxPowerGameTests {
         });
     }
 
-    @GameTest(template = "empty", templateNamespace = "minecraft", batch = PoweredTFC.MOD_ID,
-        timeoutTicks = 100)
+    private static final String CONFIG_BATCH = "poweredtfc_integration_config";
+
+    @BeforeBatch(batch = CONFIG_BATCH)
+    public static void configureIntegrationReport(ServerLevel level) throws ParserConfigurationException {
+        IntegrationGameTests.configureReport(level);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = CONFIG_BATCH, timeoutTicks = 240)
     public static void configKeysDefaultsBoundsBehaviorAndPersistence(GameTestHelper helper) {
         List<ModConfigSpec.ConfigValue<?>> values = configValues();
         helper.assertTrue(values.stream().map(value -> String.join(".", value.getPath())).toList().equals(List.of(
@@ -179,9 +190,10 @@ public final class GearboxPowerGameTests {
                 "blaze_burner.kindledHeat", "blaze_burner.seethingHeat",
                 "low_heated.basicBurnerHeat",
                 "encased_fan.baseAir", "encased_fan.speedMultiplier",
+                "encased_fan.fireHeat", "encased_fan.lavaHeat", "encased_fan.waterCoolingRate",
                 "mechanical_converters.createToTfcStressImpact",
                 "mechanical_converters.tfcToCreateStressCapacity")),
-            "The common config must contain exactly the nine specified integration keys");
+            "The common config must contain exactly the twelve specified integration keys");
         for (ModConfigSpec.ConfigValue<?> value : values) {
             ModConfigSpec.ValueSpec spec = value.getSpec();
             Object below = value == PoweredTFCConfig.SPEED_MULTIPLIER ? -0.1 : -1;
@@ -191,61 +203,83 @@ public final class GearboxPowerGameTests {
             helper.assertTrue(spec.test(spec.correct(below)) && spec.test(spec.correct(above)),
                 value.getPath() + " must safely correct invalid values");
         }
-        Object[] originalValues = values.stream().map(ModConfigSpec.ConfigValue::get).toArray();
+        var path = FMLPaths.CONFIGDIR.get().resolve("poweredtfc-common.toml");
+        Runnable restore = ConfigTestSupport.capture(path);
+        try (CommentedFileConfig config = CommentedFileConfig.of(path)) {
+            config.load();
+            config.set("blaze_burner.smoulderingHeat", 81);
+            config.set("blaze_burner.fadingHeat", 1101);
+            config.set("blaze_burner.kindledHeat", 1301);
+            config.set("blaze_burner.seethingHeat", 1801);
+            config.set("low_heated.basicBurnerHeat", 401);
+            config.set("encased_fan.baseAir", 101);
+            config.set("encased_fan.speedMultiplier", 2.0);
+            config.set("encased_fan.fireHeat", 300);
+            config.set("encased_fan.lavaHeat", 1200);
+            config.set("encased_fan.waterCoolingRate", 4.0);
+            config.set("mechanical_converters.createToTfcStressImpact", 65);
+            config.set("mechanical_converters.tfcToCreateStressCapacity", 66);
+            config.save();
+        }
+        ConfigTestSupport.awaitConfig(helper, () -> PoweredTFCConfig.BASE_AIR.get() == 101
+                && PoweredTFCConfig.SPEED_MULTIPLIER.get() == 2.0
+                && PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY.get() == 66,
+            "The common config must reload before testing fixtures", 80, restore, () -> {
+                placeConfigFixtures(helper);
+                helper.runAfterDelay(12, () -> assertConfigPersistence(helper, restore));
+            });
+    }
 
-        helper.runAfterDelay(60, () -> {
-            setConfigValues(81, 1101, 1301, 1801, 401, 101, 2.0, 65, 66);
-            placeConfigFixtures(helper);
-        });
-        helper.runAfterDelay(72, () -> {
-            try {
-                assertConfiguredHeat(helper);
-                CharcoalForgeBlockEntity forge = blockEntity(helper,
-                    helper.absolutePos(new BlockPos(4, 2, 0)), CharcoalForgeBlockEntity.class);
-                int airBeforePush = forge.getAirTicks();
-                EncasedFanAir.supplyAir(blockEntity(helper,
-                    helper.absolutePos(new BlockPos(3, 2, 0)), EncasedFanBlockEntity.class));
-                helper.assertTrue(forge.getAirTicks() - airBeforePush == 229,
-                    "The fan must use reloaded baseAir and speedMultiplier values");
-                KineticBlockEntity gearbox = blockEntity(helper,
-                    helper.absolutePos(new BlockPos(1, 2, 4)), KineticBlockEntity.class);
-                KineticBlockEntity drivenShaft = blockEntity(helper,
-                    helper.absolutePos(new BlockPos(4, 2, 2)), KineticBlockEntity.class);
-                helper.assertTrue(Float.valueOf(65).equals(
-                        gearbox.getOrCreateNetwork().members.get(gearbox)),
-                    "The gearbox driving TFC must use the reloaded stress impact");
-                helper.assertTrue(Float.valueOf(66).equals(
-                        drivenShaft.getOrCreateNetwork().sources.get(drivenShaft)),
-                    "The TFC-driven shaft must use the reloaded stress capacity");
-                PoweredTFCConfig.SPEC.save();
-                PoweredTFCConfig.SPEC.afterReload();
-                helper.assertTrue(PoweredTFCConfig.SMOULDERING_HEAT.get() == 81
-                        && PoweredTFCConfig.FADING_HEAT.get() == 1101
-                        && PoweredTFCConfig.KINDLED_HEAT.get() == 1301
-                        && PoweredTFCConfig.SEETHING_HEAT.get() == 1801
-                        && PoweredTFCConfig.BASIC_BURNER_HEAT.get() == 401
-                        && PoweredTFCConfig.BASE_AIR.get() == 101
-                        && PoweredTFCConfig.SPEED_MULTIPLIER.get() == 2.0
-                        && PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT.get() == 65
-                        && PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY.get() == 66,
-                    "All integration values must remain active after a config reload");
-                try (CommentedFileConfig saved = CommentedFileConfig.of(
-                        FMLPaths.CONFIGDIR.get().resolve("poweredtfc-common.toml"))) {
-                    saved.load();
-                    helper.assertTrue(saved.<Integer>get("blaze_burner.smoulderingHeat") == 81
-                            && saved.<Integer>get("low_heated.basicBurnerHeat") == 401
-                            && saved.<Integer>get("mechanical_converters.createToTfcStressImpact") == 65,
-                        "Saved integration values must persist in the common config file");
-                }
-                helper.assertTrue(Math.abs(MechanicalPowerConversion.rpmToRadiansPerTick(120)
-                        - (float) Math.PI / 5) < EPSILON,
-                    "The gearbox conversion must preserve physical rotation units");
-                helper.succeed();
-            } finally {
-                restoreConfigValues(originalValues);
-                PoweredTFCConfig.SPEC.save();
+    private static void assertConfigPersistence(GameTestHelper helper, Runnable restore) {
+        try {
+            assertConfiguredHeat(helper);
+            CharcoalForgeBlockEntity forge = blockEntity(helper,
+                helper.absolutePos(new BlockPos(4, 2, 0)), CharcoalForgeBlockEntity.class);
+            int airBeforePush = forge.getAirTicks();
+            EncasedFanAir.supplyAir(blockEntity(helper,
+                helper.absolutePos(new BlockPos(3, 2, 0)), EncasedFanBlockEntity.class));
+            helper.assertTrue(forge.getAirTicks() - airBeforePush == 229,
+                "The fan must use reloaded baseAir and speedMultiplier values");
+            KineticBlockEntity gearbox = blockEntity(helper,
+                helper.absolutePos(new BlockPos(1, 2, 4)), KineticBlockEntity.class);
+            KineticBlockEntity drivenShaft = blockEntity(helper,
+                helper.absolutePos(new BlockPos(4, 2, 2)), KineticBlockEntity.class);
+            helper.assertTrue(Float.valueOf(65).equals(
+                    gearbox.getOrCreateNetwork().members.get(gearbox)),
+                "The gearbox driving TFC must use the reloaded stress impact");
+            helper.assertTrue(Float.valueOf(66).equals(
+                    drivenShaft.getOrCreateNetwork().sources.get(drivenShaft)),
+                "The TFC-driven shaft must use the reloaded stress capacity");
+            PoweredTFCConfig.SPEC.save();
+            PoweredTFCConfig.SPEC.afterReload();
+            helper.assertTrue(PoweredTFCConfig.SMOULDERING_HEAT.get() == 81
+                    && PoweredTFCConfig.FADING_HEAT.get() == 1101
+                    && PoweredTFCConfig.KINDLED_HEAT.get() == 1301
+                    && PoweredTFCConfig.SEETHING_HEAT.get() == 1801
+                    && PoweredTFCConfig.BASIC_BURNER_HEAT.get() == 401
+                    && PoweredTFCConfig.BASE_AIR.get() == 101
+                    && PoweredTFCConfig.SPEED_MULTIPLIER.get() == 2.0
+                    && PoweredTFCConfig.FIRE_HEAT.get() == 300
+                    && PoweredTFCConfig.LAVA_HEAT.get() == 1200
+                    && PoweredTFCConfig.WATER_COOLING_RATE.get() == 4.0
+                    && PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT.get() == 65
+                    && PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY.get() == 66,
+                "All integration values must remain active after a config reload");
+            try (CommentedFileConfig saved = CommentedFileConfig.of(
+                    FMLPaths.CONFIGDIR.get().resolve("poweredtfc-common.toml"))) {
+                saved.load();
+                helper.assertTrue(saved.<Integer>get("blaze_burner.smoulderingHeat") == 81
+                        && saved.<Integer>get("low_heated.basicBurnerHeat") == 401
+                        && saved.<Integer>get("mechanical_converters.createToTfcStressImpact") == 65,
+                    "Saved integration values must persist in the common config file");
             }
-        });
+            helper.assertTrue(Math.abs(MechanicalPowerConversion.rpmToRadiansPerTick(120)
+                    - (float) Math.PI / 5) < EPSILON,
+                "The gearbox conversion must preserve physical rotation units");
+        } finally {
+            restore.run();
+        }
+        helper.succeed();
     }
 
     private static void placeConfigFixtures(GameTestHelper helper) {
@@ -292,28 +326,9 @@ public final class GearboxPowerGameTests {
             PoweredTFCConfig.KINDLED_HEAT, PoweredTFCConfig.SEETHING_HEAT,
             PoweredTFCConfig.BASIC_BURNER_HEAT,
             PoweredTFCConfig.BASE_AIR, PoweredTFCConfig.SPEED_MULTIPLIER,
+            PoweredTFCConfig.FIRE_HEAT, PoweredTFCConfig.LAVA_HEAT, PoweredTFCConfig.WATER_COOLING_RATE,
             PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT,
             PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY);
-    }
-
-    private static void setConfigValues(int smouldering, int fading, int kindled, int seething,
-        int basicBurnerHeat, int baseAir, double speedMultiplier, int impact, int capacity) {
-        PoweredTFCConfig.SMOULDERING_HEAT.set(smouldering);
-        PoweredTFCConfig.FADING_HEAT.set(fading);
-        PoweredTFCConfig.KINDLED_HEAT.set(kindled);
-        PoweredTFCConfig.SEETHING_HEAT.set(seething);
-        PoweredTFCConfig.BASIC_BURNER_HEAT.set(basicBurnerHeat);
-        PoweredTFCConfig.BASE_AIR.set(baseAir);
-        PoweredTFCConfig.SPEED_MULTIPLIER.set(speedMultiplier);
-        PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT.set(impact);
-        PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY.set(capacity);
-        PoweredTFCConfig.SPEC.afterReload();
-    }
-
-    private static void restoreConfigValues(Object[] values) {
-        setConfigValues((Integer) values[0], (Integer) values[1], (Integer) values[2],
-            (Integer) values[3], (Integer) values[4], (Integer) values[5],
-            (Double) values[6], (Integer) values[7], (Integer) values[8]);
     }
 
     private static void placeCreateMotor(GameTestHelper helper, BlockPos pos, Direction facing, int speed) {

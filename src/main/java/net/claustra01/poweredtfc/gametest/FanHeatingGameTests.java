@@ -10,6 +10,8 @@ import java.util.List;
 import javax.xml.parsers.ParserConfigurationException;
 
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
+import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
+import com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack;
 import net.claustra01.poweredtfc.PoweredTFC;
 import net.claustra01.poweredtfc.config.PoweredTFCConfig;
 import net.dries007.tfc.common.blockentities.CharcoalForgeBlockEntity;
@@ -40,6 +42,7 @@ import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -47,7 +50,6 @@ import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack;
 
 @GameTestHolder(PoweredTFC.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -64,6 +66,97 @@ public final class FanHeatingGameTests {
     @BeforeBatch(batch = CONFIG_LIVE_BATCH)
     public static void configureLiveReport(ServerLevel level) throws ParserConfigurationException {
         IntegrationGameTests.configureReport(level);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = PoweredTFC.MOD_ID, timeoutTicks = 400)
+    public static void flowingMediaAndFiredMolds(GameTestHelper helper) {
+        Level level = helper.getLevel();
+        ItemStack mold = stack("tfc:ceramic/ingot_mold");
+        helper.assertTrue(HeatCapability.getDefinition(mold) == null && HeatCapability.get(mold) != null,
+            "A fired mold provides its own heat capability without a data definition");
+        ItemStack hot = mold.copy();
+        HeatCapability.setTemperature(hot, 1000);
+        FanLine water = placeHorizontalLine(helper, 2, "none", hot);
+        FanLine lava = placeHorizontalLine(helper, 5, "none", mold);
+        placeFallingFluid(level, water.catalyst(), Fluids.WATER);
+        placeFallingFluid(level, lava.catalyst(), Fluids.LAVA);
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(level.getFluidState(water.catalyst()).is(Fluids.FLOWING_WATER)
+                    && level.getFluidState(lava.catalyst()).is(Fluids.FLOWING_LAVA),
+                "Only flowing fluids should intersect these air currents");
+            ItemStack cooled = FanTestSupport.depotItem(level, water.target());
+            helper.assertTrue(cooled.is(mold.getItem()) && HeatCapability.getTemperature(cooled) < 900,
+                "Flowing water must actively cool a fired mold");
+            ItemStack heated = FanTestSupport.depotItem(level, lava.target());
+            helper.assertTrue(heated.is(mold.getItem()) && HeatCapability.getTemperature(heated) > 0,
+                "Flowing lava must heat a fired mold");
+        });
+        helper.runAfterDelay(300, () -> {
+            ItemStack heated = FanTestSupport.depotItem(level, lava.target());
+            helper.assertTrue(heated.is(mold.getItem()) && heated.getCount() == 1
+                    && HeatCapability.getTemperature(heated) > 0,
+                "Flowing lava must protect the mold beyond Create's blasting time");
+            helper.succeed();
+        });
+    }
+
+    private static void placeFallingFluid(Level level, BlockPos pos, FlowingFluid fluid) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            level.setBlockAndUpdate(pos.above().relative(side), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(pos.below().relative(side), Blocks.STONE.defaultBlockState());
+        }
+        level.setBlockAndUpdate(pos.below(2), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos.above(), fluid.getSource(false).createLegacyBlock());
+        level.setBlockAndUpdate(pos, fluid.getFlowing(8, true).createLegacyBlock());
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = PoweredTFC.MOD_ID)
+    public static void excludedCatalystEndsHeating(GameTestHelper helper) {
+        Level level = helper.getLevel();
+        BlockPos fan = helper.absolutePos(new BlockPos(2, 2, 3));
+        FanTestSupport.placeFan(level, fan, Direction.EAST, 64);
+        FanTestSupport.placeFire(level, fan.east());
+        placeMedium(level, fan.east(2), "soul_fire", true);
+        BlockPos target = fan.east(3);
+        FanTestSupport.placeDepotItem(level, target, stack("tfc:metal/ingot/wrought_iron"));
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(level.getBlockState(fan.east(2)).is(Blocks.SOUL_FIRE)
+                    && HeatCapability.getTemperature(FanTestSupport.depotItem(level, target)) == 0,
+                "Soul fire must end the previous fire segment");
+            level.setBlockAndUpdate(fan.east(2), Blocks.AIR.defaultBlockState());
+            helper.runAfterDelay(20, () -> {
+                assertHeated(helper, level, "fire", FanTestSupport.depotItem(level, target), 0);
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft", batch = PoweredTFC.MOD_ID)
+    public static void beltSegmentHeatsControllerInventory(GameTestHelper helper) {
+        Level level = helper.getLevel();
+        BlockPos start = helper.absolutePos(new BlockPos(2, 4, 3));
+        BlockPos end = start.east();
+        FanTestSupport.placeFan(level, end.below(2), Direction.UP, 64);
+        placeMedium(level, end.below(), "lava", false);
+        helper.assertTrue(FanTestSupport.placeBelt(level, start), "Belt controller must be placed");
+        BeltBlockEntity controller = (BeltBlockEntity) level.getBlockEntity(start);
+        BeltBlockEntity segment = (BeltBlockEntity) level.getBlockEntity(end);
+        helper.assertTrue(!segment.isController() && segment.getControllerBE() == controller,
+            "Only the non-controller segment should be in the air current");
+        TransportedItemStack item = new TransportedItemStack(stack("tfc:metal/ingot/wrought_iron"));
+        item.beltPosition = segment.index + 0.5f;
+        controller.getInventory().addItem(item);
+        helper.runAfterDelay(20, () -> {
+            CompoundTag update = controller.getUpdateTag(level.registryAccess());
+            CompoundTag saved = controller.saveWithFullMetadata(level.registryAccess());
+            for (CompoundTag data : List.of(update, saved)) {
+                CompoundTag entry = data.getCompound("Inventory").getList("Items", CompoundTag.TAG_COMPOUND)
+                    .getCompound(0);
+                ItemStack stack = TransportedItemStack.read(entry, level.registryAccess()).stack;
+                assertHeated(helper, level, "lava", stack, 0);
+            }
+            helper.succeed();
+        });
     }
 
     @GameTest(template = "empty", templateNamespace = "minecraft", batch = PoweredTFC.MOD_ID,
@@ -555,11 +648,6 @@ public final class FanHeatingGameTests {
         return null;
     }
 
-    private record ConfigSnapshot(int smouldering, int fading, int kindled, int seething, int basic,
-        int baseAir, double speedMultiplier, int fireHeat, int lavaHeat, double waterCoolingRate,
-        int createStress, int tfcStress) {
-    }
-
     @GameTest(template = "empty", templateNamespace = "minecraft", batch = CONFIG_DEFAULTS_BATCH,
         timeoutTicks = 320)
     public static void fanTemperatureConfigDefaults(GameTestHelper helper) {
@@ -580,15 +668,10 @@ public final class FanHeatingGameTests {
                 && !waterSpec.test(10000.1),
             "waterCoolingRate must be bounded to 0..10000");
 
-        ConfigSnapshot snapshot = snapshotConfig();
         Path configFile = FMLPaths.CONFIGDIR.get().resolve("poweredtfc-common.toml");
-        byte[] originalBytes = readFileBytes(configFile);
-        Runnable restore = () -> {
-            restoreConfig(snapshot);
-            writeFileBytes(configFile, originalBytes);
-        };
+        Runnable restore = ConfigTestSupport.capture(configFile);
         writeOldFanConfig(configFile);
-        awaitConfig(helper, () -> PoweredTFCConfig.SMOULDERING_HEAT.get() == 85
+        ConfigTestSupport.awaitConfig(helper, () -> PoweredTFCConfig.SMOULDERING_HEAT.get() == 85
                 && PoweredTFCConfig.FADING_HEAT.get() == 1105
                 && PoweredTFCConfig.KINDLED_HEAT.get() == 1305
                 && PoweredTFCConfig.SEETHING_HEAT.get() == 1805
@@ -610,13 +693,8 @@ public final class FanHeatingGameTests {
     @GameTest(template = "empty", templateNamespace = "minecraft", batch = CONFIG_LIVE_BATCH,
         timeoutTicks = 900)
     public static void fanTemperatureConfigLiveReload(GameTestHelper helper) {
-        ConfigSnapshot snapshot = snapshotConfig();
         Path configFile = FMLPaths.CONFIGDIR.get().resolve("poweredtfc-common.toml");
-        byte[] originalBytes = readFileBytes(configFile);
-        Runnable restore = () -> {
-            restoreConfig(snapshot);
-            writeFileBytes(configFile, originalBytes);
-        };
+        Runnable restore = ConfigTestSupport.capture(configFile);
         setFanConfig(400, 1300, 8.0);
         Level level = helper.getLevel();
         FanLine fire = placeHorizontalLine(helper, 1, "fire", stack("tfc:metal/ingot/wrought_iron"));
@@ -805,7 +883,7 @@ public final class FanHeatingGameTests {
     private static void writeAndAwait(GameTestHelper helper, Path file, int fire, int lava, double water,
         Runnable restore, Runnable then) {
         writeFanTemps(file, fire, lava, water);
-        awaitConfig(helper, () -> PoweredTFCConfig.FIRE_HEAT.get() == fire
+        ConfigTestSupport.awaitConfig(helper, () -> PoweredTFCConfig.FIRE_HEAT.get() == fire
                 && PoweredTFCConfig.LAVA_HEAT.get() == lava
                 && Math.abs(PoweredTFCConfig.WATER_COOLING_RATE.get() - water) < 0.001,
             "Reloading the config file must apply " + fire + "/" + lava + "/" + water, 80, restore, then);
@@ -1038,33 +1116,6 @@ public final class FanHeatingGameTests {
         return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)), count);
     }
 
-    private static ConfigSnapshot snapshotConfig() {
-        return new ConfigSnapshot(
-            PoweredTFCConfig.SMOULDERING_HEAT.get(), PoweredTFCConfig.FADING_HEAT.get(),
-            PoweredTFCConfig.KINDLED_HEAT.get(), PoweredTFCConfig.SEETHING_HEAT.get(),
-            PoweredTFCConfig.BASIC_BURNER_HEAT.get(), PoweredTFCConfig.BASE_AIR.get(),
-            PoweredTFCConfig.SPEED_MULTIPLIER.get(), PoweredTFCConfig.FIRE_HEAT.get(),
-            PoweredTFCConfig.LAVA_HEAT.get(), PoweredTFCConfig.WATER_COOLING_RATE.get(),
-            PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT.get(),
-            PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY.get());
-    }
-
-    private static void restoreConfig(ConfigSnapshot snapshot) {
-        PoweredTFCConfig.SMOULDERING_HEAT.set(snapshot.smouldering());
-        PoweredTFCConfig.FADING_HEAT.set(snapshot.fading());
-        PoweredTFCConfig.KINDLED_HEAT.set(snapshot.kindled());
-        PoweredTFCConfig.SEETHING_HEAT.set(snapshot.seething());
-        PoweredTFCConfig.BASIC_BURNER_HEAT.set(snapshot.basic());
-        PoweredTFCConfig.BASE_AIR.set(snapshot.baseAir());
-        PoweredTFCConfig.SPEED_MULTIPLIER.set(snapshot.speedMultiplier());
-        PoweredTFCConfig.FIRE_HEAT.set(snapshot.fireHeat());
-        PoweredTFCConfig.LAVA_HEAT.set(snapshot.lavaHeat());
-        PoweredTFCConfig.WATER_COOLING_RATE.set(snapshot.waterCoolingRate());
-        PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT.set(snapshot.createStress());
-        PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY.set(snapshot.tfcStress());
-        PoweredTFCConfig.SPEC.afterReload();
-    }
-
     private static void setFanConfig(int fire, int lava, double water) {
         PoweredTFCConfig.FIRE_HEAT.set(fire);
         PoweredTFCConfig.LAVA_HEAT.set(lava);
@@ -1105,45 +1156,6 @@ public final class FanHeatingGameTests {
             file.set("encased_fan.waterCoolingRate", water);
             file.save();
         }
-    }
-
-    private static byte[] readFileBytes(Path path) {
-        try {
-            return Files.exists(path) ? Files.readAllBytes(path) : null;
-        } catch (IOException exception) {
-            throw new RuntimeException(exception);
-        }
-    }
-
-    private static void writeFileBytes(Path path, byte[] bytes) {
-        try {
-            if (bytes == null) {
-                Files.deleteIfExists(path);
-            } else {
-                Files.write(path, bytes);
-            }
-        } catch (IOException exception) {
-            throw new RuntimeException(exception);
-        }
-    }
-
-    private static void awaitConfig(GameTestHelper helper, java.util.function.BooleanSupplier condition,
-        String message, int remaining, Runnable restore, Runnable onReady) {
-        if (condition.getAsBoolean()) {
-            onReady.run();
-            return;
-        }
-        if (remaining <= 0) {
-            restore.run();
-            helper.assertTrue(false, message);
-            return;
-        }
-        try {
-            Thread.sleep(50L);
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-        }
-        helper.runAfterDelay(2, () -> awaitConfig(helper, condition, message, remaining - 1, restore, onReady));
     }
 
     private FanHeatingGameTests() {
