@@ -8,6 +8,7 @@ public final class PoweredTFCConfig {
     public static final ModConfigSpec.IntValue FADING_HEAT;
     public static final ModConfigSpec.IntValue KINDLED_HEAT;
     public static final ModConfigSpec.IntValue SEETHING_HEAT;
+    public static final ModConfigSpec.IntValue BASIC_BURNER_HEAT;
     public static final ModConfigSpec.IntValue BASE_AIR;
     public static final ModConfigSpec.DoubleValue SPEED_MULTIPLIER;
     public static final ModConfigSpec.IntValue CREATE_TO_TFC_STRESS_IMPACT;
@@ -20,6 +21,9 @@ public final class PoweredTFCConfig {
         FADING_HEAT = builder.defineInRange("fadingHeat", 1100, 0, 10000);
         KINDLED_HEAT = builder.defineInRange("kindledHeat", 1300, 0, 10000);
         SEETHING_HEAT = builder.defineInRange("seethingHeat", 1800, 0, 10000);
+        builder.pop();
+        builder.push("low_heated");
+        BASIC_BURNER_HEAT = builder.defineInRange("basicBurnerHeat", 400, 0, 10000);
         builder.pop();
         builder.push("encased_fan");
         BASE_AIR = builder.defineInRange("baseAir", 100, 0, 10000);

@@ -167,6 +167,54 @@
       "report": "run/gametest-results.xml",
       "classname": "minecraft:empty",
       "name": "configkeysdefaultsboundsbehaviorandpersistence"
+    },
+    {
+      "acId": "AC-F013-001",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "basicburnerlitaboveonlyandcooling"
+    },
+    {
+      "acId": "AC-F013-002",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "basicburneroptionalinstallkeepsblazestages"
+    },
+    {
+      "acId": "AC-F013-003",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "basicburnerheatconfigreloadanddefaults"
+    },
+    {
+      "acId": "AC-F013-004",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "basicburnertfcigniterstag"
+    },
+    {
+      "acId": "AC-F014-001",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "electricburnerchargeupgradeandposition"
+    },
+    {
+      "acId": "AC-F014-002",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "electricburnerredstonecapandrelease"
+    },
+    {
+      "acId": "AC-F014-003",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "electricburnerupperheatconfig"
+    },
+    {
+      "acId": "AC-F014-004",
+      "report": "run/gametest-results.xml",
+      "classname": "minecraft:empty",
+      "name": "electricburneroptionalinstallkeepsblazestages"
     }
   ],
   "e2e": [

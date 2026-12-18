@@ -53,6 +53,12 @@ Connects Create machinery with TerraFirmaCraft heat and air systems.
 [[mixins]]
 config="${mod_id}.mixins.json"
 
+[[mixins]]
+config="${mod_id}.createlowheated.mixins.json"
+
+[[mixins]]
+config="${mod_id}.moreburners.mixins.json"
+
 # The [[accessTransformers]] block allows you to declare where your AT file is.
 # If this block is omitted, a fallback attempt will be made to load an AT from META-INF/accesstransformer.cfg
 #[[accessTransformers]]
@@ -104,6 +110,20 @@ config="${mod_id}.mixins.json"
     modId="patchouli"
     type="required"
     versionRange="[1.21.1-93-NEOFORGE,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="createlowheated"
+    type="optional"
+    versionRange="[1.21.1-6.0.10-2,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="moreburners"
+    type="optional"
+    versionRange="[1.21.1-0.3.6,)"
     ordering="AFTER"
     side="BOTH"
 

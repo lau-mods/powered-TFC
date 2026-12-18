@@ -3,7 +3,7 @@
 製品仕様と Acceptance Criteria の正本は `PROJECT.md`。
 計画は `.harness-state/plan.json`、進捗は `.harness-state/progress.json` に保存する。
 Mod ID は `poweredtfc`、Java package は `net.claustra01.poweredtfc`。
-Create 6.0.10、TFC 4.2.12、Patchouli 1.21.1-93-NEOFORGE を必須依存とし、Powered TFC はこれらの後に読み込む。
+Create 6.0.10、TFC 4.2.12、Patchouli 1.21.1-93-NEOFORGE を必須依存とし、Powered TFC はこれらの後に読み込む。Create Low-Heated（`createlowheated`、1.21.1-6.0.10-2以上）と More Create Burners（`moreburners`、1.21.1-0.3.6以上）は独立した任意依存で、導入時のみ対応するバーナーを扱う。任意Modのクラスは必須構成の起動・専用サーバー読込で参照しない。
 Blaze Burner の server tick は直上のTFC受熱設備へ Smouldering 80℃、Fading 1100℃、Kindled 1300℃、Seething 1800℃を供給する。
 水平に送風する Encased Fan は20 tickごとにBellows互換位置へ `100 + |RPM|` の空気を供給し、停止中と垂直送風時は供給しない。
 動力変換ブロックは持たず、各ModのGearboxと他Modの回転設備の隣接で `RPM × 2π / 1200` の双方向変換を行う。旧Converter 2 ID（`create_to_tfc_converter`、`tfc_to_create_converter`）は削除済みで、登録するのはDisplay Link情報源2種だけとする。
@@ -15,7 +15,9 @@ Sequenced Assembly のBloom加工は921.00006℃以上で開始し、3 Pressing�
 Display Link の情報源 `poweredtfc:tfc_crucible` は温度数値とTFC温度色、`poweredtfc:tfc_blast_furnace` は温度数値、TFC温度色、投入物数、触媒数、燃料数、Compactを提供し、20 tickごとに設備状態を読み直す。
 Basin の液体入力は独立した4槽（各1000 mB）とし、Basin、Mixing、Compacting レシピは最大4種類の液体入力を受け付ける。液体出力は従来どおり2槽（各1000 mB）、最大2種類とし、既存の2槽分の入力を保存した Basin は追加槽を空で読み込む。
 Create 6.0.10 の699 item registry IDは、v0.4.3の値に基づき、`data/poweredtfc/tfc/item_size/create_<size>_<weight>.json` から対応する `poweredtfc:item_size/create_<size>_<weight>` tagを参照して、それぞれ厳密に1つのTFC Size／Weightへ分類する。
-COMMON config の8項目は `blaze_burner.*`、`encased_fan.*`、`mechanical_converters.*` に置き、値は動作時に読み直す。`mechanical_converters.*` は互換のため名称を維持し、Gearbox連携の Stress Impact／Capacity に使う。
+Create Low-HeatedのBasic Burnerは、server tickで点火中かつ `low_heated.basicBurnerHeat`（既定400℃、0..10000）が正のときだけ直上のTFC受熱設備へ熱を供給し、消火中・0では供給しない。`#createlowheated:burner_starters` へ `tfc:firestarter` と `tfc:flint_and_pyrite` を `replace:false` で追加し、既存の着火具と消耗規則を維持する。
+More Create BurnersのElectric Burnerは、server tickで同じアップグレード状態の最大蓄熱量が正のとき、`蓄熱率 = 現在蓄熱量 / 最大蓄熱量`、`出力上限 = 信号なしなら1、信号強度1..15なら信号強度/16`、上限温度を通常時 `blaze_burner.kindledHeat`・アップグレード時 `blaze_burner.seethingHeat` として `上限温度 × min(蓄熱率, 出力上限)` が正なら直上へ供給する。レッドストーン信号と設定は次の計算tickから反映する。
+COMMON config の9項目は `blaze_burner.*`、`low_heated.*`、`encased_fan.*`、`mechanical_converters.*` に置き、値は動作時に読み直す。`mechanical_converters.*` は互換のため名称を維持し、Gearbox連携の Stress Impact／Capacity に使う。
 
 ## Harness runtime
 

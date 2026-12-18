@@ -177,10 +177,11 @@ public final class GearboxPowerGameTests {
         helper.assertTrue(values.stream().map(value -> String.join(".", value.getPath())).toList().equals(List.of(
                 "blaze_burner.smoulderingHeat", "blaze_burner.fadingHeat",
                 "blaze_burner.kindledHeat", "blaze_burner.seethingHeat",
+                "low_heated.basicBurnerHeat",
                 "encased_fan.baseAir", "encased_fan.speedMultiplier",
                 "mechanical_converters.createToTfcStressImpact",
                 "mechanical_converters.tfcToCreateStressCapacity")),
-            "The common config must contain exactly the eight specified integration keys");
+            "The common config must contain exactly the nine specified integration keys");
         for (ModConfigSpec.ConfigValue<?> value : values) {
             ModConfigSpec.ValueSpec spec = value.getSpec();
             Object below = value == PoweredTFCConfig.SPEED_MULTIPLIER ? -0.1 : -1;
@@ -193,7 +194,7 @@ public final class GearboxPowerGameTests {
         Object[] originalValues = values.stream().map(ModConfigSpec.ConfigValue::get).toArray();
 
         helper.runAfterDelay(60, () -> {
-            setConfigValues(81, 1101, 1301, 1801, 101, 2.0, 65, 66);
+            setConfigValues(81, 1101, 1301, 1801, 401, 101, 2.0, 65, 66);
             placeConfigFixtures(helper);
         });
         helper.runAfterDelay(72, () -> {
@@ -222,6 +223,7 @@ public final class GearboxPowerGameTests {
                         && PoweredTFCConfig.FADING_HEAT.get() == 1101
                         && PoweredTFCConfig.KINDLED_HEAT.get() == 1301
                         && PoweredTFCConfig.SEETHING_HEAT.get() == 1801
+                        && PoweredTFCConfig.BASIC_BURNER_HEAT.get() == 401
                         && PoweredTFCConfig.BASE_AIR.get() == 101
                         && PoweredTFCConfig.SPEED_MULTIPLIER.get() == 2.0
                         && PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT.get() == 65
@@ -231,6 +233,7 @@ public final class GearboxPowerGameTests {
                         FMLPaths.CONFIGDIR.get().resolve("poweredtfc-common.toml"))) {
                     saved.load();
                     helper.assertTrue(saved.<Integer>get("blaze_burner.smoulderingHeat") == 81
+                            && saved.<Integer>get("low_heated.basicBurnerHeat") == 401
                             && saved.<Integer>get("mechanical_converters.createToTfcStressImpact") == 65,
                         "Saved integration values must persist in the common config file");
                 }
@@ -287,17 +290,19 @@ public final class GearboxPowerGameTests {
     private static List<ModConfigSpec.ConfigValue<?>> configValues() {
         return List.of(PoweredTFCConfig.SMOULDERING_HEAT, PoweredTFCConfig.FADING_HEAT,
             PoweredTFCConfig.KINDLED_HEAT, PoweredTFCConfig.SEETHING_HEAT,
+            PoweredTFCConfig.BASIC_BURNER_HEAT,
             PoweredTFCConfig.BASE_AIR, PoweredTFCConfig.SPEED_MULTIPLIER,
             PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT,
             PoweredTFCConfig.TFC_TO_CREATE_STRESS_CAPACITY);
     }
 
     private static void setConfigValues(int smouldering, int fading, int kindled, int seething,
-        int baseAir, double speedMultiplier, int impact, int capacity) {
+        int basicBurnerHeat, int baseAir, double speedMultiplier, int impact, int capacity) {
         PoweredTFCConfig.SMOULDERING_HEAT.set(smouldering);
         PoweredTFCConfig.FADING_HEAT.set(fading);
         PoweredTFCConfig.KINDLED_HEAT.set(kindled);
         PoweredTFCConfig.SEETHING_HEAT.set(seething);
+        PoweredTFCConfig.BASIC_BURNER_HEAT.set(basicBurnerHeat);
         PoweredTFCConfig.BASE_AIR.set(baseAir);
         PoweredTFCConfig.SPEED_MULTIPLIER.set(speedMultiplier);
         PoweredTFCConfig.CREATE_TO_TFC_STRESS_IMPACT.set(impact);
@@ -307,8 +312,8 @@ public final class GearboxPowerGameTests {
 
     private static void restoreConfigValues(Object[] values) {
         setConfigValues((Integer) values[0], (Integer) values[1], (Integer) values[2],
-            (Integer) values[3], (Integer) values[4], (Double) values[5],
-            (Integer) values[6], (Integer) values[7]);
+            (Integer) values[3], (Integer) values[4], (Integer) values[5],
+            (Double) values[6], (Integer) values[7], (Integer) values[8]);
     }
 
     private static void placeCreateMotor(GameTestHelper helper, BlockPos pos, Direction facing, int speed) {

@@ -89,6 +89,22 @@ neoForge {
             systemProperty 'poweredtfc.gametest.report', 'gametest-results.xml'
         }
 
+        createLowHeatedGameTestServer {
+            type = "gameTestServer"
+            jvmArgument '-Xmx3G'
+            gameDirectory = project.file('run-lowheated')
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${project.mod_id},minecraft"
+            systemProperty 'poweredtfc.gametest.report', 'gametest-results.xml'
+        }
+
+        moreBurnersGameTestServer {
+            type = "gameTestServer"
+            jvmArgument '-Xmx3G'
+            gameDirectory = project.file('run-moreburners')
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${project.mod_id},minecraft"
+            systemProperty 'poweredtfc.gametest.report', 'gametest-results.xml'
+        }
+
         data {
             data()
             // example of overriding the workingDirectory set in configureEach above, uncomment if you want to use it
@@ -130,6 +146,8 @@ neoForge {
 // "optional", meaning it will not be pulled by dependents of this mod.
 configurations {
     runtimeClasspath.extendsFrom localRuntime
+    createLowHeatedGameTestRuntime
+    moreBurnersGameTestRuntime
 }
 
 dependencies {
@@ -138,9 +156,13 @@ dependencies {
     compileOnly 'com.tterrag.registrate:Registrate:MC1.21-1.3.0+67'
     compileOnly 'net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1'
     compileOnly 'maven.modrinth:terrafirmacraft:4.2.12'
+    compileOnly 'maven.modrinth:create-low-heated:1.21.1-6.0.10-2'
+    compileOnly 'maven.modrinth:more-create-burners:0.3.6'
     localRuntime 'maven.modrinth:create:6.0.10+mc1.21.1'
     localRuntime 'maven.modrinth:terrafirmacraft:4.2.12'
     localRuntime 'maven.modrinth:patchouli:1.21.1-93-neoforge'
+    createLowHeatedGameTestRuntime 'maven.modrinth:create-low-heated:1.21.1-6.0.10-2'
+    moreBurnersGameTestRuntime 'maven.modrinth:more-create-burners:0.3.6'
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"
@@ -206,6 +228,17 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
 }
 
+tasks.configureEach {
+    if (it instanceof JavaExec) {
+        if (it.name == 'runCreateLowHeatedGameTestServer') {
+            it.classpath += configurations.createLowHeatedGameTestRuntime
+        }
+        if (it.name == 'runMoreBurnersGameTestServer') {
+            it.classpath += configurations.moreBurnersGameTestRuntime
+        }
+    }
+}
+
 // IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.
 idea {
     module {
@@ -213,3 +246,5 @@ idea {
         downloadJavadoc = true
     }
 }
+
+

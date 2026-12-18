@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.claustra01.poweredtfc.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "net.claustra01.poweredtfc.mixin.MoreBurnersMixinPlugin",
+  "mixins": [
+    "ElectricBurnerTickerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
