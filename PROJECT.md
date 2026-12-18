@@ -251,7 +251,7 @@ Expected Result: 各アイテムが定義された分類に従って表示・収
 
 #### Description
 
-次の8項目を共通設定として提供する。項目名、初期値、設定範囲は既存の設定互換性を考慮して維持する。`mechanical_converters.*` は旧Converterの設定名を維持し、`createToTfcStressImpact` はF-003のGearbox、`tfcToCreateStressCapacity` はF-004で駆動されるCreateブロックに適用する。
+次の12項目を共通設定として提供する。既存8項目の名前、初期値、設定範囲は維持し、設定ファイルにない項目だけ既定値で補う。`low_heated.basicBurnerHeat` はF-013のBasic Burnerに適用する。F-015の加熱上限と水冷速度は、バーナーの供給温度やF-002の送風量とは独立して設定できる。`mechanical_converters.*` は旧Converterの設定名を維持し、`createToTfcStressImpact` はF-003のGearbox、`tfcToCreateStressCapacity` はF-004で駆動されるCreateブロックに適用する。
 
 | 設定項目 | 初期値 | 設定可能範囲 |
 | --- | ---: | ---: |
@@ -259,8 +259,12 @@ Expected Result: 各アイテムが定義された分類に従って表示・収
 | `blaze_burner.fadingHeat` | 1100 | 0～10000 |
 | `blaze_burner.kindledHeat` | 1300 | 0～10000 |
 | `blaze_burner.seethingHeat` | 1800 | 0～10000 |
+| `low_heated.basicBurnerHeat` | 400 | 0～10000 |
 | `encased_fan.baseAir` | 100 | 0～10000 |
 | `encased_fan.speedMultiplier` | 1.0 | 0～100 |
+| `encased_fan.fireHeat` | 400 | 0～10000 |
+| `encased_fan.lavaHeat` | 1300 | 0～10000 |
+| `encased_fan.waterCoolingRate` | 8.0 | 0～10000 |
 | `mechanical_converters.createToTfcStressImpact` | 32 | 0～16384 |
 | `mechanical_converters.tfcToCreateStressCapacity` | 32 | 0～16384 |
 
@@ -268,30 +272,173 @@ Expected Result: 各アイテムが定義された分類に従って表示・収
 
 ##### AC-F012-001: 設定値の反映
 Preconditions: 既定値で熱源、Fanおよび両方向のGearbox連携が動作している。  
-Action: 8項目を設定可能範囲内で変更して再読み込みする。  
-Expected Result: 各機能が指定値に従って動作し、設定値は再起動後も保持される。
+Action: 12項目を設定可能範囲内で変更して再読み込みする。
+
+Expected Result: 基本構成の各機能が指定値に従って動作し、12項目の設定値は再起動後も保持される。Basic Burnerへの反映はAC-F013-003、Fanの温度設定の反映はAC-F015-006で確認する。
 
 ##### AC-F012-002: 範囲外設定の防止
 Preconditions: 設定ファイルを編集できる。  
 Action: 各項目に許容範囲外の値を指定する。  
 Expected Result: 設定が安全に検証・補正または拒否され、値の不正によってゲームデータが破損しない。
 
+### F-013: Create Low-HeatedのBasic BurnerによるTFC設備の加熱
+
+#### Description
+
+Create Low-Heated（`createlowheated`）の導入時、点火中のBasic Burner（`createlowheated:basic_burner`）は毎server tick、直上のTFC受熱設備にF-012の `low_heated.basicBurnerHeat`（既定400℃）に従って熱を供給する。消火中または設定値が0の場合は供給しない。設備の実温度と冷却はF-001と同様にTFCの規則に従う。
+
+点火用アイテムタグ `#createlowheated:burner_starters` に `tfc:firestarter` と `tfc:flint_and_pyrite` を追加し、既存の着火具も維持する。燃料の要否と着火具の消耗はBasic Burner本来の点火規則に従う。
+
+#### Acceptance Criteria
+
+##### AC-F013-001: 点火・消火と供給位置
+Preconditions: 基本構成にCreate Low-Heatedだけを追加し、Basic Burnerの直上と側面にTFC Crucibleを設置している。
+
+Action: 既定設定でBasic Burnerを点火し、Blaze Burnerの温度設定だけを変更して再読み込みした後、Basic Burnerを消火する。
+
+Expected Result: 点火中は設定変更の前後とも直上だけに400℃を供給する。消火すると供給が止まり、直上のCrucibleは自然冷却する。
+
+##### AC-F013-002: 任意導入と既存の熱源
+Preconditions: 基本構成と、基本構成にCreate Low-Heatedだけを追加した構成を用意する。
+
+Action: 各構成でワールドを起動し、F-001のBlaze Burnerの加熱段階を切り替える。
+
+Expected Result: どちらの構成でも起動でき、Blaze Burnerの供給温度と停止時の挙動がF-001に一致する。
+
+##### AC-F013-003: 供給温度の変更と無効化
+Preconditions: Basic Burnerの直上にTFC Crucibleがあり、従来の8項目だけを含む設定ファイルを用意している。
+
+Action: 起動してBasic Burnerを点火し、点火したまま `low_heated.basicBurnerHeat` を600、0の順に変更して都度再読み込みする。
+
+Expected Result: 既存の設定を維持したまま初回は400℃、変更後は600℃を供給し、0では点火中でも熱供給が止まる。Blaze Burnerの各段階の供給温度は変化しない。
+
+##### AC-F013-004: TFCの着火具による点火
+Preconditions: 燃料を入れた未点火のBasic Burnerを着火具ごとに用意する。
+
+Action: `tfc:firestarter`、`tfc:flint_and_pyrite`、`minecraft:flint_and_steel` をそれぞれ使って点火する。
+
+Expected Result: 3種類とも点火でき、各バーナーから直上への熱供給が始まる。点火用タグに既存の項目が残る。
+
+### F-014: More Create BurnersのElectric BurnerによるTFC設備の加熱
+
+#### Description
+
+More Create Burners（`moreburners`）の導入時、Electric Burner（`moreburners:electric_burner`）は毎server tick、直上のTFC受熱設備に蓄熱量に比例した温度で熱を供給する。上限温度はF-012の設定を共用し、通常時は `blaze_burner.kindledHeat`（既定1300℃）、アップグレード時は `blaze_burner.seethingHeat`（既定1800℃）とする。設備の実温度と冷却はF-001と同様にTFCの規則に従う。
+
+蓄熱率は現在の蓄熱量を、同じアップグレード状態で信号制限がないときの最大蓄熱量で割った値とする。レッドストーン信号がないときの出力上限率は1、信号強度が1～15のときは `信号強度 / 16` とする。供給温度は `上限温度 × min(蓄熱率, 出力上限率)` とし、最大蓄熱量または供給温度が0以下なら供給しない。
+
+#### Acceptance Criteria
+
+##### AC-F014-001: 蓄熱率・アップグレードと供給位置
+Preconditions: 基本構成にMore Create Burnersだけを追加し、信号入力のないElectric Burnerの直上と側面にTFC Crucibleを設置している。F-012は既定値とする。
+
+Action: 通常時とアップグレード時のそれぞれで、蓄熱率が0%、50%、100%のときの熱供給を確認する。
+
+Expected Result: 0%では熱を供給しない。50%、100%の順に通常時は650℃、1300℃、アップグレード時は900℃、1800℃を直上だけに供給する。
+
+##### AC-F014-002: レッドストーンによる出力制限
+Preconditions: AC-F014-001の各バーナーを信号なしで最大まで蓄熱している。
+
+Action: 強度8の信号を入力し、続いて信号を解除して再び最大まで蓄熱する。
+
+Expected Result: 信号が反映されたtickから通常時は650℃、アップグレード時は900℃を上限とする。解除後は蓄熱量に応じてそれぞれ1300℃、1800℃まで回復する。
+
+##### AC-F014-003: 上限温度の設定反映
+Preconditions: AC-F014-001の各バーナーを信号なしで最大まで蓄熱している。
+
+Action: `blaze_burner.kindledHeat` を1200、`blaze_burner.seethingHeat` を1600に変更して再読み込みし、続いて両方を0に変更して再読み込みする。
+
+Expected Result: 通常時は1200℃、アップグレード時は1600℃に切り替わり、0に設定すると両方とも熱供給が止まる。
+
+##### AC-F014-004: 任意導入と既存の熱源
+Preconditions: 基本構成と、基本構成にMore Create Burnersだけを追加した構成を用意する。
+
+Action: 各構成でワールドを起動し、F-001のBlaze Burnerの加熱段階を切り替える。
+
+Expected Result: どちらの構成でも起動でき、Blaze Burnerの供給温度と停止時の挙動がF-001に一致する。
+
+### F-015: Encased FanによるTFCアイテムの加熱・冷却
+
+#### Description
+
+CreateのEncased Fanの気流が炎・溶岩・水を通過すると、その先の有効範囲にあるTFCの温度を持てるアイテムに毎server tick作用する。対象はDepot上、Mechanical Belt上、ワールドにドロップされたアイテムとする。Createの気流の向き、到達範囲、遮蔽に従い、水平・垂直のどちらでも作用する。F-002のふいご用の送風量・周期・向きの制限は適用しない。
+
+| 気流が通過するもの | Createの加工種別 | F-012の設定項目 | 既定の作用 |
+| --- | --- | --- | --- |
+| 通常の炎（`minecraft:fire`） | Smoking | `encased_fan.fireHeat` | 400℃まで加熱 |
+| 溶岩（溶岩流を含む） | Blasting | `encased_fan.lavaHeat` | 1300℃まで加熱 |
+| 水（水流を含む） | Splashing | `encased_fan.waterCoolingRate` | 0℃を下限に、TFC標準設定で毎tick 8℃冷却 |
+
+炎と溶岩は加熱上限（℃）、水は冷却速度（℃/tick）をそれぞれ設定する。設定の再読み込み後、稼働中のFanも次の温度処理から新しい値を使う。0にした媒体だけF-015の温度変更とTFC加熱レシピの実行を停止し、Create本来の加工に従う。
+
+加熱はTFCの熱容量と加熱設定に従って段階的に行う。加熱上限を超えているアイテムを上限まで強制的に冷却しない。水冷はTFCの設備温度の変化倍率に従う。風が届いている間の温度変化にRPMやスタック数による追加倍率を掛けない。通常風や魂の炎、バーナーなど表にない熱源にはこの温度連携を適用しない。Fanの停止や気流からの離脱後はTFCの自然冷却に従う。
+
+炎・溶岩の気流では、温度更新後にTFC加熱レシピの入力・温度条件を満たし、出力がアイテムだけの場合に加工する。入力個数に応じたレシピ出力を一度だけ生成し、食品データなどレシピの指定を反映する。液体を含む出力は固体と液体の両方を生成せず、元のアイテムと個数を維持して温度だけを更新する。該当レシピがない場合や温度不足の場合も、温度を扱えるアイテムをCreateの精錬や焼失で失わない。
+
+水冷ではTFC加熱レシピを実行せず、Createの洗浄レシピは通常どおり動作する。TFCの温度を持てないアイテムのCreate加工は変更しない。
+
+#### Acceptance Criteria
+
+AC-F015-001～005ではFanの温度設定を既定値とする。
+
+##### AC-F015-001: 炎と溶岩の加熱上限
+Preconditions: 基本構成で、炎または溶岩を通った気流の届くDepotに常温の錬鉄インゴットを置く。
+
+Action: 各条件で温度を経時観測し、十分に加熱した後、溶岩で加熱したインゴットを炎の気流へ移す。
+
+Expected Result: 温度は段階的に上昇し、炎では400℃、溶岩では1300℃が上限になる。高温のインゴットを炎の気流へ移しても400℃に急落しない。
+
+##### AC-F015-002: 水冷と下限
+Preconditions: TFC標準設定で、水を通った気流の届く位置に洗浄レシピのない加熱済みインゴットを置く。
+
+Action: 水冷を継続して温度を確認し、0℃になった後も送風を続ける。
+
+Expected Result: Fanの冷却分は毎tick最大8℃で、0℃を下回らない。アイテムの種類・個数は変化しない。
+
+##### AC-F015-003: 固体出力の加熱レシピ
+Preconditions: 腐っていない `tfc:food/beef` を複数個と、`tfc:ceramic/unfired_jug` を用意する。
+
+Action: 牛肉には炎の気流を、水差しには溶岩の気流を当て続ける。
+
+Expected Result: 牛肉は200℃未満では変換されず、200℃に達すると同数の `tfc:food/cooked_beef` になり、食品データはレシピに従う。焼成に1399℃を要する水差しは1300℃でも元のまま残る。
+
+##### AC-F015-004: 液体出力がある場合の入力保持
+Preconditions: 銅インゴットと、固体・液体の両方を出力する試験用TFC加熱レシピの入力を用意する。
+
+Action: 溶岩の気流で銅を1080℃以上、試験用入力をレシピの必要温度以上に加熱し、通常のCreate加工時間を超えて送風する。
+
+Expected Result: どちらも入力の種類と個数を維持したまま温度が上昇する。液体も副産物も発生せず、入力の消失や複製もない。
+
+##### AC-F015-005: 気流の範囲と既存機能の維持
+Preconditions: 同じ素材をDepot上、Mechanical Belt上、ドロップ状態で用意し、水平・垂直のFan、F-002の送風先、Createの通常加工用の材料を用意する。
+
+Action: 各配置で炎・溶岩・水の気流を当て、気流の遮断、Fan停止、通常風への切り替えを試す。F-002の送風とCreateの燻製・精錬・洗浄も確認する。
+
+Expected Result: 3種類の配置で向きにかかわらず有効範囲内だけに温度変化が生じ、遮断・停止・通常風では追加の温度操作が止まる。F-002の送風条件は変わらず、温度非対応品の通常加工と水流による洗浄は維持される。
+
+##### AC-F015-006: 温度設定の再読み込みと個別の無効化
+Preconditions: Fanの温度設定3項目がない既存の設定ファイルを使い、TFC標準設定で炎・溶岩・水の気流をそれぞれ用意する。
+
+Action: 起動後に既定値を確認する。Fanを稼働させたまま `fireHeat` を300、`lavaHeat` を1200、`waterCoolingRate` を4.0に変更して再読み込みする。次に1項目ずつ0にして再読み込みし、他の2項目は有効に保つ。
+
+Expected Result: 初回は既存の設定を保持し、炎400℃、溶岩1300℃、水冷8℃/tickが適用される。変更後は炎300℃、溶岩1200℃が加熱上限となり、水冷は4℃/tickになる。0にした媒体だけ温度連携が止まる。水冷を無効にしても洗浄は機能し、各変更でF-002の送風量とバーナーの供給温度は変わらない。
+
 ## Global Requirements
 
-- **GR-001: 必須依存関係。** Minecraft 1.21.1のNeoForge環境で、Create 6.0.10、TerraFirmaCraft 4.2.12、Patchouli 1.21.1-93-NEOFORGEを必須構成とする。PatchouliはTFCに必要な依存Modである。必須ではない外部Modに関する要件は設けない。
+- **GR-001: 必須依存関係。** Minecraft 1.21.1のNeoForge環境で、Create 6.0.10、TerraFirmaCraft 4.2.12、Patchouli 1.21.1-93-NEOFORGEを基本構成とする。PatchouliはTFCに必要な依存Modである。F-013のCreate Low-HeatedとF-014のMore Create Burnersはそれぞれ独立した任意依存とする。
 - **GR-002: バージョン基準。** 記載したバージョンは2026-10-28時点で確認したMinecraft 1.21.1対応の最新版である。実装開始時とリリース時に各配布元を再確認し、新版を採用する場合は必須構成全体で互換性を検証する。確認先は[NeoForge Maven](https://maven.neoforged.net/releases/net/neoforged/neoforge)、[Create](https://www.curseforge.com/minecraft/mc-mods/create/files/all?version=1.21.1)、[TFC](https://www.curseforge.com/minecraft/mc-mods/terrafirmacraft/files/all?version=1.21.1)、[Patchouli](https://www.curseforge.com/minecraft/mc-mods/patchouli/files/all?version=1.21.1)とする。
 - **GR-003: アセット再利用。** [Powered TFC v0.4.3](https://github.com/lau-mods/powered-TFC/releases/tag/v0.4.3)を再利用元とし、必要な `assets/poweredtfc/` 内のlangおよび `data/poweredtfc/` 内のrecipe、TFC item_size、item_size tagsを利用する。資産に含まれる名称、モデル参照、レシピ、翻訳キー、識別IDは原則維持する。不要な資産の採用は必須としない。
 - **GR-004: IDの継続性。** Mod IDは `poweredtfc` とし、Display Link情報源2種類のIDを維持する。既存のワールド・データ・リソースとの整合性を優先する。旧Converter 2種類（`poweredtfc:create_to_tfc_converter`、`poweredtfc:tfc_to_create_converter`）はF-003／F-004のGearbox連携へ置き換えて削除済みであり、設置済み・所持中のConverterはワールド読み込み時に失われる。
 - **GR-005: 実装からの独立。** 本書の達成判定は外部から観察できる振る舞いと公開されたデータ資産に基づく。既存版のソースコード、内部クラス、Mixin、メソッド名、イベント構成、内部ストレージ設計等の知識を前提にしない。
 - **GR-006: 一般的な互換性。** TFCとCreateが元来持つ動力網の制限、熱と自然冷却、レシピ管理、液体の入出力、ワールド保存・復元の規則を尊重する。追加機能が関係しない既存動作を変更しない。
 - **GR-007: 動作環境。** シングルプレイと専用サーバーを対象とし、設定、設備状態、加工中アイテムの温度および回転・液体状態について、再ログイン、チャンク再読み込み、ワールド保存・再開後も整合性を保つ。
-- **GR-008: 品質確認。** 全Acceptance Criteriaを基本構成のみで実施し、使用するJSON資産の構文・参照先、存在しないIDの扱い、レシピ登録、専用サーバー起動を検証する。基準版の更新時は回帰テストを再実施する。
+- **GR-008: 品質確認。** F-001～F-012とF-015は基本構成で検証する。F-013とF-014は各受入条件に従い、基本構成と、対象Modだけを追加した構成で個別に検証する。任意Modの試験基準版はCreate Low-Heated `1.21.1-6.0.10-2`、More Create Burners `1.21.1-0.3.6` とする。両方を同時に追加した構成の検証は不要とする。使用するJSON資産の構文・参照先、存在しないIDの扱い、レシピ登録、専用サーバー起動を検証する。基準版の更新時は回帰テストを再実施する。
 - **GR-009: 資産と権利。** 既存アセットの再利用に当たり、配布元のライセンスと必要な権利表示を遵守する。Create本体のモデル等を参照する場合は、その参照を維持し、無断で複製して同梱しない。
 
 ## Constraints
 
 - 対象のMinecraftバージョンは1.21.1に固定し、他バージョンへの移植を本プロジェクトの要件としない。
-- 依存Modの構成はGR-001に示したものだけを前提とする。依存関係を増やして機能を成立させることはしない。
+- 必須依存はGR-001の基本構成に限定する。任意Modを必要とする機能はそれぞれに対応するF-013、F-014に限定する。
 - エンチャントテーブル、ラピスラズリ、エンチャント素材に関する互換機能は対象外とする。
 - 新規のブロック・アイテムを登録せず、独自の鉱石、金属、鉱脈、作物、Mob、世界生成要素等を追加しない。
 - 既存v0.4.3のアセットを参照するが、元実装のバイナリや内部ロジックへの依存、内部仕様の推測による再現を要求しない。
